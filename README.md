@@ -8,16 +8,18 @@ A learning project: four Spring Boot microservices communicating through Apache 
  product-service   --product.created-->  inventory-service  (creates stock row, default 10)
  order-service     --order.placed----->  inventory-service  (reserves stock, idempotent)
                                     └->  notification-service ("Order X placed")
- inventory-service --inventory.result->  order-service (PLACED -> CONFIRMED / REJECTED)
+ inventory-service --inventory.result->  order-service (PLACED -> CONFIRMED / REJECTED, refunds wallet if rejected)
                                     └->  notification-service ("Laptop stock reduced by 2, 8 left")
+ order-service     --order.cancelled-->  inventory-service  (reverts reserved stock)
+                                    └->  notification-service ("Order X cancelled, refunded to wallet")
 ```
 
 | Service | Port | Responsibility | REST |
 |---|---|---|---|
 | product-service | 8081 | Catalogue (icon, name, price, description) | `GET/POST /api/products`, `GET/PUT/DELETE /api/products/{id}` |
 | inventory-service | 8082 | Stock levels, reservation | `GET/POST /api/inventory`, `GET/PUT/DELETE /api/inventory/{productId}` |
-| order-service | 8083 | Places orders, generates `ORD-xxxxxxxx` id | `POST/GET /api/orders`, `GET /api/orders/{id}` |
-| notification-service | 8084 | Stores notifications for the bell icon | `GET /api/notifications`, `/unread-count`, `PUT /read-all` |
+| order-service | 8083 | Places/cancels orders, user wallet ($2000 default), user profile | `POST/GET /api/orders`, `GET /api/orders/{id}`, `POST /api/orders/{id}/cancel`, `GET /api/orders/wallet/{customerName}`, `GET/PUT /api/orders/profile/{customerName}` |
+| notification-service | 8084 | Stores notifications, sends free Email & SMS to profile email/mobile | `GET/DELETE /api/notifications`, `DELETE /api/notifications/{id}`, `/unread-count`, `PUT /read-all` |
 
 Each service has its own file-based H2 database (`<service>/data/`, gitignored; console at `/h2-console`, JDBC URL `jdbc:h2:file:./data/<name>-db`) using Spring Data JPA.
 

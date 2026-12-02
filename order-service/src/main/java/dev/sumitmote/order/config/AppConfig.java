@@ -14,10 +14,16 @@ public class AppConfig {
 
     public static final String ORDER_PLACED_TOPIC = "order.placed";
     public static final String INVENTORY_RESULT_TOPIC = "inventory.result";
+    public static final String ORDER_CANCELLED_TOPIC = "order.cancelled";
 
     @Bean
     public NewTopic orderPlacedTopic() {
         return TopicBuilder.name(ORDER_PLACED_TOPIC).partitions(3).replicas(1).build();
+    }
+
+    @Bean
+    public NewTopic orderCancelledTopic() {
+        return TopicBuilder.name(ORDER_CANCELLED_TOPIC).partitions(3).replicas(1).build();
     }
 
     @Bean

@@ -17,6 +17,9 @@ public class Notification {
     private String type;
     private String orderId;
     private String message;
+    private String recipientEmail;
+    private String recipientMobile;
+    private String channels;
     @jakarta.persistence.Column(name = "is_read")
     private boolean read;
     private Instant createdAt;
@@ -25,9 +28,16 @@ public class Notification {
     }
 
     public Notification(String type, String orderId, String message) {
+        this(type, orderId, message, null, null, "IN_APP");
+    }
+
+    public Notification(String type, String orderId, String message, String recipientEmail, String recipientMobile, String channels) {
         this.type = type;
         this.orderId = orderId;
         this.message = message;
+        this.recipientEmail = recipientEmail;
+        this.recipientMobile = recipientMobile;
+        this.channels = channels;
         this.createdAt = Instant.now();
     }
 
@@ -45,6 +55,18 @@ public class Notification {
 
     public String getMessage() {
         return message;
+    }
+
+    public String getRecipientEmail() {
+        return recipientEmail;
+    }
+
+    public String getRecipientMobile() {
+        return recipientMobile;
+    }
+
+    public String getChannels() {
+        return channels;
     }
 
     public boolean isRead() {

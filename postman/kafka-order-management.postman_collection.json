@@ -102,7 +102,37 @@
           }
         },
         { "name": "List orders", "request": { "method": "GET", "url": "{{orderUrl}}/api/orders" } },
-        { "name": "Get order (status becomes CONFIRMED/REJECTED)", "request": { "method": "GET", "url": "{{orderUrl}}/api/orders/{{orderId}}" } }
+        { "name": "Get order (status becomes CONFIRMED/REJECTED)", "request": { "method": "GET", "url": "{{orderUrl}}/api/orders/{{orderId}}" } },
+        {
+          "name": "Cancel order (publishes order.cancelled)",
+          "request": {
+            "method": "POST",
+            "url": "{{orderUrl}}/api/orders/{{orderId}}/cancel"
+          }
+        },
+        {
+          "name": "Get customer wallet",
+          "request": {
+            "method": "GET",
+            "url": "{{orderUrl}}/api/orders/wallet/Sumit"
+          }
+        },
+        {
+          "name": "Get customer profile",
+          "request": {
+            "method": "GET",
+            "url": "{{orderUrl}}/api/orders/profile/Sumit"
+          }
+        },
+        {
+          "name": "Update customer profile",
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"email\": \"sumit@example.com\",\n  \"mobile\": \"+91 9876543210\",\n  \"address\": \"42 Tech Innovation Street, Pune, MH, India\",\n  \"profilePicture\": \"\"\n}" },
+            "url": "{{orderUrl}}/api/orders/profile/Sumit"
+          }
+        }
       ]
     },
     {
@@ -110,7 +140,9 @@
       "item": [
         { "name": "List notifications", "request": { "method": "GET", "url": "{{notificationUrl}}/api/notifications" } },
         { "name": "Unread count", "request": { "method": "GET", "url": "{{notificationUrl}}/api/notifications/unread-count" } },
-        { "name": "Mark all read", "request": { "method": "PUT", "url": "{{notificationUrl}}/api/notifications/read-all" } }
+        { "name": "Mark all read", "request": { "method": "PUT", "url": "{{notificationUrl}}/api/notifications/read-all" } },
+        { "name": "Dismiss notification", "request": { "method": "DELETE", "url": "{{notificationUrl}}/api/notifications/1" } },
+        { "name": "Delete all notifications", "request": { "method": "DELETE", "url": "{{notificationUrl}}/api/notifications" } }
       ]
     }
   ]

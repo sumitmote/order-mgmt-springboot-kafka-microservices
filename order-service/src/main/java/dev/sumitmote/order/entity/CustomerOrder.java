@@ -22,6 +22,7 @@ public class CustomerOrder {
     public static final String CONFIRMED = "CONFIRMED";
     public static final String REJECTED = "REJECTED";
     public static final String FAILED = "FAILED";
+    public static final String CANCELLED = "CANCELLED";
 
     @Id
     private String id;

@@ -8,6 +8,7 @@ import dev.sumitmote.inventory.dto.QuantityRequest;
 import dev.sumitmote.inventory.entity.InventoryItem;
 import dev.sumitmote.inventory.entity.ProcessedOrder;
 import dev.sumitmote.inventory.event.InventoryResultEvent;
+import dev.sumitmote.inventory.event.OrderCancelledEvent;
 import dev.sumitmote.inventory.event.OrderPlacedEvent;
 import dev.sumitmote.inventory.event.ProductCreatedEvent;
 import dev.sumitmote.inventory.repository.InventoryRepository;
@@ -118,5 +119,23 @@ public class InventoryService {
             log.info("Order {}: product {} stock reduced by {}, remaining {}", order.orderId(), item.getProductId(), line.quantity(), item.getQuantity());
         }
         return new InventoryResultEvent(order.orderId(), InventoryResultEvent.RESERVED, null, lines);
+    }
+
+    /**
+     * Reverts stock for each item in the cancelled order.
+     */
+    @Transactional
+    public void releaseStock(OrderCancelledEvent event) {
+        if (event.items() == null) {
+            return;
+        }
+        for (OrderCancelledEvent.Line line : event.items()) {
+            inventoryRepository.findById(line.productId()).ifPresentOrElse(item -> {
+                item.setQuantity(item.getQuantity() + line.quantity());
+                inventoryRepository.save(item);
+                log.info("Order {}: reverted stock for product {} by {}, new quantity {}",
+                        event.orderId(), line.productId(), line.quantity(), item.getQuantity());
+            }, () -> log.warn("Cannot revert stock for product {}: inventory item not found", line.productId()));
+        }
     }
 }

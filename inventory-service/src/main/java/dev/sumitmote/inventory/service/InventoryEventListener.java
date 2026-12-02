@@ -4,6 +4,7 @@ import java.util.concurrent.TimeUnit;
 
 import dev.sumitmote.inventory.config.KafkaConfig;
 import dev.sumitmote.inventory.event.InventoryResultEvent;
+import dev.sumitmote.inventory.event.OrderCancelledEvent;
 import dev.sumitmote.inventory.event.OrderPlacedEvent;
 import dev.sumitmote.inventory.event.ProductCreatedEvent;
 import org.slf4j.Logger;
@@ -40,5 +41,11 @@ public class InventoryEventListener {
             kafkaTemplate.send(KafkaConfig.INVENTORY_RESULT_TOPIC, order.orderId(), result).get(10, TimeUnit.SECONDS);
             log.info("Published inventory.result: {}", result);
         }
+    }
+
+    @KafkaListener(topics = KafkaConfig.ORDER_CANCELLED_TOPIC)
+    public void onOrderCancelled(@Payload OrderCancelledEvent event) {
+        log.info("Received order.cancelled: {}", event);
+        inventoryService.releaseStock(event);
     }
 }
