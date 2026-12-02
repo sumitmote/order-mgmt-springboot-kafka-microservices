@@ -1,0 +1,122 @@
+package dev.sumitmote.inventory.service;
+
+import java.util.ArrayList;
+import java.util.List;
+
+import dev.sumitmote.inventory.dto.InventoryRequest;
+import dev.sumitmote.inventory.dto.QuantityRequest;
+import dev.sumitmote.inventory.entity.InventoryItem;
+import dev.sumitmote.inventory.entity.ProcessedOrder;
+import dev.sumitmote.inventory.event.InventoryResultEvent;
+import dev.sumitmote.inventory.event.OrderPlacedEvent;
+import dev.sumitmote.inventory.event.ProductCreatedEvent;
+import dev.sumitmote.inventory.repository.InventoryRepository;
+import dev.sumitmote.inventory.repository.ProcessedOrderRepository;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
+
+@Service
+public class InventoryService {
+
+    private static final Logger log = LoggerFactory.getLogger(InventoryService.class);
+
+    private final InventoryRepository inventoryRepository;
+    private final ProcessedOrderRepository processedOrderRepository;
+
+    public InventoryService(InventoryRepository inventoryRepository, ProcessedOrderRepository processedOrderRepository) {
+        this.inventoryRepository = inventoryRepository;
+        this.processedOrderRepository = processedOrderRepository;
+    }
+
+    public List<InventoryItem> findAll() {
+        return inventoryRepository.findAll();
+    }
+
+    public InventoryItem findByProductId(Long productId) {
+        return inventoryRepository.findById(productId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "No inventory for product " + productId));
+    }
+
+    @Transactional
+    public InventoryItem setQuantity(Long productId, int quantity) {
+        InventoryItem item = findByProductId(productId);
+        item.setQuantity(quantity);
+        return item;
+    }
+
+    @Transactional
+    public InventoryItem create(InventoryRequest request) {
+        if (inventoryRepository.existsById(request.productId())) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Inventory for product " + request.productId() + " already exists");
+        }
+        InventoryItem item = new InventoryItem(request.productId(), request.productName(), request.quantity());
+        InventoryItem saved = inventoryRepository.save(item);
+        log.info("Created inventory item for product {} ({}) with stock {}", saved.getProductId(), saved.getProductName(), saved.getQuantity());
+        return saved;
+    }
+
+    @Transactional
+    public InventoryItem update(Long productId, QuantityRequest request) {
+        InventoryItem item = findByProductId(productId);
+        if (request.quantity() != null) {
+            item.setQuantity(request.quantity());
+        }
+        if (request.productName() != null && !request.productName().isBlank()) {
+            item.setProductName(request.productName());
+        }
+        return inventoryRepository.save(item);
+    }
+
+    @Transactional
+    public void delete(Long productId) {
+        InventoryItem item = findByProductId(productId);
+        inventoryRepository.delete(item);
+        log.info("Deleted inventory item for product {}", productId);
+    }
+
+    @Transactional
+    public void createFor(ProductCreatedEvent event) {
+        if (inventoryRepository.existsById(event.productId())) {
+            log.info("Inventory for product {} already exists, ignoring duplicate event", event.productId());
+            return;
+        }
+        inventoryRepository.save(new InventoryItem(event.productId(), event.name(), event.initialStock()));
+        log.info("Created inventory for product {} ({}) with stock {}", event.productId(), event.name(), event.initialStock());
+    }
+
+    /**
+     * Reduces stock for every line of the order, or reduces nothing and rejects the whole order.
+     * Returns null when the order was already processed (duplicate delivery).
+     */
+    @Transactional
+    public InventoryResultEvent reserve(OrderPlacedEvent order) {
+        if (processedOrderRepository.existsById(order.orderId())) {
+            log.info("Order {} already processed, skipping", order.orderId());
+            return null;
+        }
+        processedOrderRepository.save(new ProcessedOrder(order.orderId()));
+
+        for (OrderPlacedEvent.Line line : order.items()) {
+            InventoryItem item = inventoryRepository.findById(line.productId()).orElse(null);
+            if (item == null || item.getQuantity() < line.quantity()) {
+                int available = item == null ? 0 : item.getQuantity();
+                String reason = "Insufficient stock for " + line.productName() + " (requested " + line.quantity() + ", available " + available + ")";
+                log.warn("Order {} rejected: {}", order.orderId(), reason);
+                return new InventoryResultEvent(order.orderId(), InventoryResultEvent.REJECTED, reason, List.of());
+            }
+        }
+
+        List<InventoryResultEvent.StockLine> lines = new ArrayList<>();
+        for (OrderPlacedEvent.Line line : order.items()) {
+            InventoryItem item = inventoryRepository.findById(line.productId()).orElseThrow();
+            item.setQuantity(item.getQuantity() - line.quantity());
+            lines.add(new InventoryResultEvent.StockLine(item.getProductId(), item.getProductName(), line.quantity(), item.getQuantity()));
+            log.info("Order {}: product {} stock reduced by {}, remaining {}", order.orderId(), item.getProductId(), line.quantity(), item.getQuantity());
+        }
+        return new InventoryResultEvent(order.orderId(), InventoryResultEvent.RESERVED, null, lines);
+    }
+}

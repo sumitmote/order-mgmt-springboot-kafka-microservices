@@ -1,0 +1,89 @@
+<header class="topbar">
+  <h1>🛒 Kafka Shop</h1>
+  <div class="bell-wrap">
+    <button class="bell" (click)="togglePanel()" aria-label="Notifications">
+      🔔
+      @if (unread() > 0) { <span class="badge">{{ unread() }}</span> }
+    </button>
+    @if (panelOpen()) {
+      <div class="panel">
+        <h3>Notifications</h3>
+        @for (n of notifications(); track n.id) {
+          <div class="note" [class.rejected]="n.type === 'ORDER_REJECTED'">
+            <div>{{ n.message }}</div>
+            <small>{{ n.createdAt | date: 'mediumTime' }}</small>
+          </div>
+        } @empty {
+          <p class="muted">No notifications yet.</p>
+        }
+      </div>
+    }
+  </div>
+</header>
+
+<main class="layout">
+  <section>
+    <h2>Products</h2>
+    <div class="grid">
+      @for (p of products(); track p.id) {
+        <article class="card">
+          <div class="icon">{{ p.icon }}</div>
+          <h3>{{ p.name }}</h3>
+          <p class="desc">{{ p.description }}</p>
+          <div class="price">{{ p.price | currency }}</div>
+          <div class="stock" [class.low]="(stockOf(p) ?? 0) <= 3">
+            {{ stockOf(p) === undefined ? 'Stock: …' : 'In stock: ' + stockOf(p) }}
+          </div>
+          <button (click)="add(p)" [disabled]="(stockOf(p) ?? 0) === 0">Add to cart</button>
+        </article>
+      }
+    </div>
+
+    <h2>My orders</h2>
+    <table class="orders">
+      <thead><tr><th>Order id</th><th>Items</th><th>Total</th><th>Status</th></tr></thead>
+      <tbody>
+        @for (o of orders(); track o.id) {
+          <tr>
+            <td><code>{{ o.id }}</code></td>
+            <td>
+              @for (i of o.items; track i.productId) { <div>{{ i.quantity }} × {{ i.productName }}</div> }
+            </td>
+            <td>{{ o.totalAmount | currency }}</td>
+            <td>
+              <span class="status" [class]="o.status">{{ o.status }}</span>
+              @if (o.statusReason) { <div class="muted">{{ o.statusReason }}</div> }
+            </td>
+          </tr>
+        } @empty {
+          <tr><td colspan="4" class="muted">No orders yet.</td></tr>
+        }
+      </tbody>
+    </table>
+  </section>
+
+  <aside class="cart">
+    <h2>Cart ({{ cartCount() }})</h2>
+    @for (l of cart(); track l.product.id) {
+      <div class="line">
+        <span>{{ l.product.icon }} {{ l.product.name }}</span>
+        <span class="qty">
+          <button (click)="change(l, -1)">−</button>
+          {{ l.quantity }}
+          <button (click)="change(l, 1)">+</button>
+        </span>
+        <span>{{ l.product.price * l.quantity | currency }}</span>
+      </div>
+    } @empty {
+      <p class="muted">Your cart is empty.</p>
+    }
+    <div class="total">Total: {{ cartTotal() | currency }}</div>
+    <input [value]="customerName()" (input)="customerName.set($any($event.target).value)" placeholder="Your name" />
+    <button class="primary" (click)="placeOrder()" [disabled]="cart().length === 0 || placing() || !customerName()">
+      Place order
+    </button>
+    @if (message(); as m) {
+      <div class="msg" [class.error]="m.error">{{ m.text }}</div>
+    }
+  </aside>
+</main>

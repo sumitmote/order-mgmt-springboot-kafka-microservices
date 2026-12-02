@@ -31,3 +31,12 @@ build/
 
 ### VS Code ###
 .vscode/
+
+### Local H2 databases / Angular ###
+data/
+node_modules/
+.angular/
+
+# Runtime logs
+*.log
+*.err

@@ -1,31 +1,55 @@
-# Introduction to Kafka with Spring Boot
+# Kafka Order Management (Spring Boot + Angular)
 
-This repository contains the code to support the [Introduction to Kafka with Spring Boot](https://www.udemy.com/course/introduction-to-kafka-with-spring-boot/?referralCode=15118530CA63AD1AF16D) online course.
+A learning project: four Spring Boot microservices communicating through Apache Kafka, with an Angular 21 UI.
 
-The application code is for a message driven service which utilises Kafka and Spring Boot 3.
+```
+ Angular UI (4200) ── proxy ──► product 8081 | inventory 8082 | order 8083 | notification 8084
 
-The code in this repository is used to help students learn how to produce and consume messages in Java using Spring Kafka and Spring Boot 3.
-The course provides step by step instructions and detailed explanations for students to build up the code themselves.
-This repository provides the code to support the course broken down section by section using branches, allowing students to
-compare and contrast the code they create with the lesson code in the branches.
+ product-service   --product.created-->  inventory-service  (creates stock row, default 10)
+ order-service     --order.placed----->  inventory-service  (reserves stock, idempotent)
+                                    └->  notification-service ("Order X placed")
+ inventory-service --inventory.result->  order-service (PLACED -> CONFIRMED / REJECTED)
+                                    └->  notification-service ("Laptop stock reduced by 2, 8 left")
+```
 
-As you work through the course, please feel free to fork this repository to your own GitHub repo. Most lectures contain links
-to source code changes. If you encounter a problem you can compare your code to the lecture code. See the [How to Compare Branches](https://github.com/lydtechconsulting/introduction-to-kafka-with-spring-boot/wiki#how-to-compare-branches) section in the Wiki.
+| Service | Port | Responsibility | REST |
+|---|---|---|---|
+| product-service | 8081 | Catalogue (icon, name, price, description) | `GET/POST /api/products`, `GET/PUT/DELETE /api/products/{id}` |
+| inventory-service | 8082 | Stock levels, reservation | `GET/POST /api/inventory`, `GET/PUT/DELETE /api/inventory/{productId}` |
+| order-service | 8083 | Places orders, generates `ORD-xxxxxxxx` id | `POST/GET /api/orders`, `GET /api/orders/{id}` |
+| notification-service | 8084 | Stores notifications for the bell icon | `GET /api/notifications`, `/unread-count`, `PUT /read-all` |
 
-## Introduction to Kafka with Spring Boot Course Wiki
-Plenty of useful information about your Introduction to Kafka with Spring Boot course can be found in the [Wiki](https://github.com/lydtechconsulting/introduction-to-kafka-with-spring-boot/wiki).
+Each service has its own file-based H2 database (`<service>/data/`, gitignored; console at `/h2-console`, JDBC URL `jdbc:h2:file:./data/<name>-db`) using Spring Data JPA.
 
-## Getting Your Development Environment Setup
-### Recommended Versions
-| Recommended                | Reference                                                             | Notes                                                                                                                                                                                                                                                          |
-|----------------------------|-----------------------------------------------------------------------|----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| Apache Kafka 3.3 or higher | [Download](https://kafka.apache.org/downloads)                        |                                                                                                                                                                                    |
-| Oracle Java 17 JDK         | [Download](https://www.oracle.com/java/technologies/downloads/#java17) | Java 17 or higher. We recommend using the most recent LTS (Long-Term Support) release                                                                                                                                                                          |
-| IntelliJ 2022 or higher    | [Download](https://www.jetbrains.com/idea/download/)                  | Ultimate Edition recommended. Students can get a free 120 trial license, courtesy of the Spring Framework Guru, [here](https://github.com/springframeworkguru/spring5webapp/wiki/Which-IDE-to-Use%3F#how-do-i-get-the-free-120-day-trial-to-intellij-ultimate) |
-| Maven 3.6 or higher        | [Download](https://maven.apache.org/download.cgi)                     | [Installation Instructions](https://maven.apache.org/install.html)                                                                                                                                                                                             |                                                                                                                 | **Note:** Use Version 5 or higher if using Java 11                                                                                                                                                                     |
-| Git 2.39 or higher         | [Download](https://git-scm.com/downloads)                             |                                                                                                                                                                                                                                                                | 
-| Git GUI Clients            | [Download](https://git-scm.com/downloads/guis)                        | Not required. But can be helpful if new to Git. SourceTree is a good option for Mac and Windows users.                                                                                                                                                         |
+## Kafka concepts shown
+- Producers: `KafkaTemplate` + `JsonSerializer` (no type headers), messages keyed by id (same key -> same partition -> ordering).
+- Consumers: `@KafkaListener` with String deserializer + `StringJsonMessageConverter`, so each service owns its own event records (no shared classes).
+- Independent consumer groups: both inventory and notification receive every `order.placed`.
+- Topics created in code with `NewTopic` (3 partitions).
+- Idempotent consumer: inventory records processed order ids so redelivery doesn't double-reduce stock.
+- Learning note: there's a small window between the DB commit and publishing in each service (dual-write). The outbox pattern solves it.
 
-## Connect with the team at Lydtech Consulting
-* Visit us at [lydtechconsulting.com](https://www.lydtechconsulting.com/)
-* Visit our [LinkedIn](https://www.linkedin.com/company/lydtech-consulting) page
+## Run
+Prerequisites: JDK 21+, Maven, Node 22+, Kafka on `localhost:9092` (your Docker container).
+
+```
+mvn clean install -DskipTests
+java -jar product-service/target/product-service-1.0.0-SNAPSHOT.jar
+java -jar inventory-service/target/inventory-service-1.0.0-SNAPSHOT.jar
+java -jar order-service/target/order-service-1.0.0-SNAPSHOT.jar
+java -jar notification-service/target/notification-service-1.0.0-SNAPSHOT.jar
+
+cd kafka-shop-ui
+npm install
+npm start        # http://localhost:4200
+```
+Start the services from their own folder (or the repo root) consistently so the `data/` folders are reused.
+
+## Postman
+Import `postman/kafka-order-management.postman_collection.json`.
+
+## Watching Kafka
+```
+docker exec kafka-setup-kafka-1 /opt/kafka/bin/kafka-console-consumer.sh --bootstrap-server localhost:9092 --topic order.placed --from-beginning
+```
+In Git Bash prefix with `MSYS_NO_PATHCONV=1`.

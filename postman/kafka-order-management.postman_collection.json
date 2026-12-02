@@ -1,0 +1,117 @@
+{
+  "info": {
+    "name": "Kafka Order Management",
+    "description": "Product(8081), Inventory(8082), Order(8083), Notification(8084). Place an order, then check Orders, Inventory and Notifications to see the Kafka flow.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "productUrl", "value": "http://localhost:8081" },
+    { "key": "inventoryUrl", "value": "http://localhost:8082" },
+    { "key": "orderUrl", "value": "http://localhost:8083" },
+    { "key": "notificationUrl", "value": "http://localhost:8084" },
+    { "key": "orderId", "value": "" },
+    { "key": "productId", "value": "1" }
+  ],
+  "item": [
+    {
+      "name": "Product service",
+      "item": [
+        { "name": "List products", "request": { "method": "GET", "url": "{{productUrl}}/api/products" } },
+        { "name": "Get product", "request": { "method": "GET", "url": "{{productUrl}}/api/products/{{productId}}" } },
+        {
+          "name": "Create product (publishes product.created)",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.collectionVariables.set('productId', pm.response.json().id);"] } }],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"name\": \"Keyboard\",\n  \"description\": \"Mechanical keyboard\",\n  \"price\": 89.99,\n  \"icon\": \"⌨️\",\n  \"initialStock\": 25\n}" },
+            "url": "{{productUrl}}/api/products"
+          }
+        },
+        {
+          "name": "Update product",
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"name\": \"Mechanical Keyboard\",\n  \"description\": \"RGB Mechanical keyboard\",\n  \"price\": 99.99,\n  \"icon\": \"⌨️\"\n}" },
+            "url": "{{productUrl}}/api/products/{{productId}}"
+          }
+        },
+        {
+          "name": "Delete product",
+          "request": {
+            "method": "DELETE",
+            "url": "{{productUrl}}/api/products/{{productId}}"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Inventory service",
+      "item": [
+        { "name": "List inventory", "request": { "method": "GET", "url": "{{inventoryUrl}}/api/inventory" } },
+        { "name": "Get inventory for product", "request": { "method": "GET", "url": "{{inventoryUrl}}/api/inventory/{{productId}}" } },
+        {
+          "name": "Create inventory item",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"productId\": 100,\n  \"productName\": \"Desk Lamp\",\n  \"quantity\": 30\n}" },
+            "url": "{{inventoryUrl}}/api/inventory"
+          }
+        },
+        {
+          "name": "Update inventory",
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"quantity\": 50,\n  \"productName\": \"Desk Lamp Pro\"\n}" },
+            "url": "{{inventoryUrl}}/api/inventory/{{productId}}"
+          }
+        },
+        {
+          "name": "Delete inventory item",
+          "request": {
+            "method": "DELETE",
+            "url": "{{inventoryUrl}}/api/inventory/{{productId}}"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Order service",
+      "item": [
+        {
+          "name": "Place order (publishes order.placed)",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('201 Created', () => pm.response.to.have.status(201));", "pm.collectionVariables.set('orderId', pm.response.json().id);"] } }],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"customerName\": \"Sumit\",\n  \"items\": [\n    { \"productId\": 1, \"quantity\": 1 },\n    { \"productId\": 3, \"quantity\": 2 }\n  ]\n}" },
+            "url": "{{orderUrl}}/api/orders"
+          }
+        },
+        {
+          "name": "Place order - insufficient stock (becomes REJECTED)",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.collectionVariables.set('orderId', pm.response.json().id);"] } }],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"customerName\": \"Sumit\",\n  \"items\": [ { \"productId\": 5, \"quantity\": 9999 } ]\n}" },
+            "url": "{{orderUrl}}/api/orders"
+          }
+        },
+        { "name": "List orders", "request": { "method": "GET", "url": "{{orderUrl}}/api/orders" } },
+        { "name": "Get order (status becomes CONFIRMED/REJECTED)", "request": { "method": "GET", "url": "{{orderUrl}}/api/orders/{{orderId}}" } }
+      ]
+    },
+    {
+      "name": "Notification service",
+      "item": [
+        { "name": "List notifications", "request": { "method": "GET", "url": "{{notificationUrl}}/api/notifications" } },
+        { "name": "Unread count", "request": { "method": "GET", "url": "{{notificationUrl}}/api/notifications/unread-count" } },
+        { "name": "Mark all read", "request": { "method": "PUT", "url": "{{notificationUrl}}/api/notifications/read-all" } }
+      ]
+    }
+  ]
+}
