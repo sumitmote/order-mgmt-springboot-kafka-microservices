@@ -119,3 +119,7 @@ The script builds and pushes:
 - `sumitmote/order-service:1.0.0`
 - `sumitmote/notification-service:1.0.0`
 - `sumitmote/kafka-shop-ui:1.0.0`
+
+## Contributors
+
+- **Sumit Mote** — project creator and maintainer
