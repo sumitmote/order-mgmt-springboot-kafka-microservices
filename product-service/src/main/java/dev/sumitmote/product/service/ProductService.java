@@ -64,6 +64,7 @@ public class ProductService {
 
     private void publishCreated(ProductCreatedEvent event) {
         try {
+            // Use productId as the Kafka key so events for the same product stay ordered.
             kafkaTemplate.send(KafkaTopicConfig.PRODUCT_CREATED_TOPIC, String.valueOf(event.productId()), event)
                     .get(10, TimeUnit.SECONDS);
             log.info("Published {} to {}", event, KafkaTopicConfig.PRODUCT_CREATED_TOPIC);

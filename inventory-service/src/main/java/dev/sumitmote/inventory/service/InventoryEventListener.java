@@ -27,22 +27,26 @@ public class InventoryEventListener {
         this.kafkaTemplate = kafkaTemplate;
     }
 
+    // Create stock when product-service announces a new product.
     @KafkaListener(topics = KafkaConfig.PRODUCT_CREATED_TOPIC)
     public void onProductCreated(@Payload ProductCreatedEvent event) {
         log.info("Received product.created: {}", event);
         inventoryService.createFor(event);
     }
 
+    // Reserve stock, then publish the result for order-service.
     @KafkaListener(topics = KafkaConfig.ORDER_PLACED_TOPIC)
     public void onOrderPlaced(@Payload OrderPlacedEvent order) throws Exception {
         log.info("Received order.placed: {}", order);
         InventoryResultEvent result = inventoryService.reserve(order);
         if (result != null) {
+            // Key the response by orderId so results for the same order remain ordered.
             kafkaTemplate.send(KafkaConfig.INVENTORY_RESULT_TOPIC, order.orderId(), result).get(10, TimeUnit.SECONDS);
             log.info("Published inventory.result: {}", result);
         }
     }
 
+    // Restore stock for an order cancelled by order-service.
     @KafkaListener(topics = KafkaConfig.ORDER_CANCELLED_TOPIC)
     public void onOrderCancelled(@Payload OrderCancelledEvent event) {
         log.info("Received order.cancelled: {}", event);

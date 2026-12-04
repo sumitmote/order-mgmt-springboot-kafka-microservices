@@ -19,6 +19,7 @@ public class InventoryResultListener {
         this.orderService = orderService;
     }
 
+    // Apply inventory's asynchronous reservation decision to the saved order.
     @KafkaListener(topics = AppConfig.INVENTORY_RESULT_TOPIC)
     public void onInventoryResult(@Payload InventoryResultEvent result) {
         log.info("Received inventory.result: {}", result);

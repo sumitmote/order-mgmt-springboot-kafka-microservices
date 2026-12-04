@@ -10,8 +10,10 @@ public class KafkaTopicConfig {
 
     public static final String PRODUCT_CREATED_TOPIC = "product.created";
 
+    // Product creation events initialize matching inventory records.
     @Bean
     public NewTopic productCreatedTopic() {
+        // Three partitions allow parallel consumers; one replica suits local development.
         return TopicBuilder.name(PRODUCT_CREATED_TOPIC).partitions(3).replicas(1).build();
     }
 }

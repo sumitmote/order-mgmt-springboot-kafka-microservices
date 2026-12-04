@@ -15,13 +15,14 @@ public class KafkaConfig {
     public static final String INVENTORY_RESULT_TOPIC = "inventory.result";
     public static final String ORDER_CANCELLED_TOPIC = "order.cancelled";
 
+    // Order service consumes this response after inventory reserves or rejects an order.
     @Bean
     public NewTopic inventoryResultTopic() {
         return TopicBuilder.name(INVENTORY_RESULT_TOPIC).partitions(3).replicas(1).build();
     }
 
     /**
-     * Converts the JSON string of each record into the type of the @KafkaListener method parameter.
+     * Converts JSON payloads into the record types declared by @KafkaListener methods.
      */
     @Bean
     public RecordMessageConverter jsonMessageConverter() {

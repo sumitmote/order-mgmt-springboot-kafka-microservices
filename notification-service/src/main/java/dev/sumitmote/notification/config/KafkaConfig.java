@@ -10,6 +10,7 @@ public class KafkaConfig {
 
     @Bean
     public RecordMessageConverter jsonMessageConverter() {
+        // Convert each JSON message to the event record type expected by its listener.
         return new StringJsonMessageConverter();
     }
 }

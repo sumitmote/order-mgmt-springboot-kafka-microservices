@@ -126,6 +126,7 @@ public class OrderService {
                 lines.stream().map(l -> new OrderPlacedEvent.Line(l.getProductId(), l.getProductName(), l.getQuantity(), l.getPrice())).toList(),
                 total);
         try {
+            // Use orderId as the key to keep an order's event sequence on one partition.
             kafkaTemplate.send(AppConfig.ORDER_PLACED_TOPIC, order.getId(), event).get(10, TimeUnit.SECONDS);
             log.info("Published order.placed: {}", event);
         } catch (Exception e) {
@@ -168,6 +169,7 @@ public class OrderService {
                 "Cancelled by user");
 
         try {
+            // Inventory and notifications consume this event to release stock and inform the user.
             kafkaTemplate.send(AppConfig.ORDER_CANCELLED_TOPIC, order.getId(), event).get(10, TimeUnit.SECONDS);
             log.info("Published order.cancelled: {}", event);
         } catch (Exception e) {

@@ -40,6 +40,7 @@ public class NotificationEventListener {
         this.restClient = RestClient.builder().baseUrl(orderServiceUrl).build();
     }
 
+    // Notify the customer when an order is first submitted.
     @KafkaListener(topics = "order.placed")
     public void onOrderPlaced(@Payload OrderPlacedEvent event) {
         log.info("Received order.placed: {}", event);
@@ -67,6 +68,7 @@ public class NotificationEventListener {
                 email, mobile, "IN_APP, EMAIL, SMS"));
     }
 
+    // Notify the customer after inventory confirms or rejects the order.
     @KafkaListener(topics = "inventory.result")
     public void onInventoryResult(@Payload InventoryResultEvent event) {
         log.info("Received inventory.result: {}", event);
@@ -107,6 +109,7 @@ public class NotificationEventListener {
         }
     }
 
+    // Notify the customer when cancellation and refund are requested.
     @KafkaListener(topics = "order.cancelled")
     public void onOrderCancelled(@Payload OrderCancelledEvent event) {
         log.info("Received order.cancelled: {}", event);
