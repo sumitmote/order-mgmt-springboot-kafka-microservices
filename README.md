@@ -55,3 +55,71 @@ Import `postman/kafka-order-management.postman_collection.json`.
 docker exec kafka-setup-kafka-1 /opt/kafka/bin/kafka-console-consumer.sh --bootstrap-server localhost:9092 --topic order.placed --from-beginning
 ```
 In Git Bash prefix with `MSYS_NO_PATHCONV=1`.
+
+## Docker (MySQL + Kafka)
+
+Copy the example environment file and set your Docker Hub username:
+
+```powershell
+Copy-Item .env.example .env
+notepad .env
+```
+
+Start the complete application:
+
+```powershell
+docker compose up --build -d
+docker compose ps
+```
+
+Open:
+
+- Angular UI: `http://localhost:4200`
+- Product: `http://localhost:8081`
+- Inventory: `http://localhost:8082`
+- Order: `http://localhost:8083`
+- Notification: `http://localhost:8084`
+- MySQL: `localhost:3306`
+
+The MySQL container creates `product_db`, `inventory_db`, `order_db`, and `notification_db`. Data is retained in the `mysql-data` volume.
+
+Useful commands:
+
+```powershell
+docker compose logs -f
+docker compose logs -f product-service
+docker compose down
+docker compose down -v   # removes all database data
+```
+
+Connect to MySQL:
+
+```powershell
+docker exec -it kafka-shop-mysql mysql -u kafkaapp -pkafkaapp
+```
+
+### Push images
+
+Log in and run the provided script:
+
+```powershell
+.\push-images.ps1
+```
+
+Or override the defaults explicitly:
+
+```powershell
+.\push-images.ps1 -Registry "sumitmote" -Tag "1.0.0"
+```
+
+The script builds and pushes:
+
+- `sumitmote/product-service:1.0.0`
+- `sumitmote/inventory-service:1.0.0`
+- `sumitmote/order-service:1.0.0`
+- `sumitmote/notification-service:1.0.0`
+- `sumitmote/kafka-shop-ui:1.0.0`
+
+## Contributors
+
+- **Sumit Mote** — project creator and maintainer
