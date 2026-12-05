@@ -27,9 +27,7 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.POST, "/api/inventory/**").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.PUT, "/api/inventory/**").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.DELETE, "/api/inventory/**").hasRole("ADMIN")
-                        .requestMatchers("/h2-console/**").permitAll()
                         .anyRequest().authenticated())
-                .headers(headers -> headers.frameOptions(frame -> frame.sameOrigin()))
                 .oauth2ResourceServer(oauth2 -> oauth2.jwt(jwt -> jwt.jwtAuthenticationConverter(roleConverter())));
         return http.build();
     }

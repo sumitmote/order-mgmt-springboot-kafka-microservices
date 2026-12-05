@@ -32,7 +32,7 @@ build/
 ### VS Code ###
 .vscode/
 
-### Local H2 databases / Angular ###
+### Local data / Angular ###
 data/
 node_modules/
 .angular/
@@ -41,6 +41,5 @@ node_modules/
 *.log
 *.err
 
-# Auth service: generated RSA keys and local H2 database
+# Auth service: generated RSA keys
 keys/
-auth-service/data/

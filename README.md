@@ -176,7 +176,6 @@ In Git Bash, prefix with `MSYS_NO_PATHCONV=1`.
 Import `postman/kafka-order-management.postman_collection.json`. It has an Auth folder (register, login, refresh, me, logout) that saves `accessToken`/`refreshToken` as collection variables, sent as Bearer auth on every other request.
 
 ## Notes
-- `H2-DATABASE-HELP.md` covers an earlier file-based H2 setup that is no longer used; every service now runs against MySQL by default, local and Docker alike.
 - The outbox pattern (see Kafka conventions above) is a known, intentional gap.
 
 ## Contributors
