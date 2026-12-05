@@ -54,6 +54,7 @@ services:
       SPRING_DATASOURCE_DRIVER_CLASS_NAME: com.mysql.cj.jdbc.Driver
       SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka:9092
       SPRING_JPA_HIBERNATE_DDL_AUTO: update
+      EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://eureka-server:8761/eureka
     depends_on:
       mysql:
         condition: service_healthy
@@ -75,6 +76,7 @@ services:
       SPRING_DATASOURCE_DRIVER_CLASS_NAME: com.mysql.cj.jdbc.Driver
       SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka:9092
       SPRING_JPA_HIBERNATE_DDL_AUTO: update
+      EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://eureka-server:8761/eureka
     depends_on:
       mysql:
         condition: service_healthy
@@ -96,7 +98,8 @@ services:
       SPRING_DATASOURCE_DRIVER_CLASS_NAME: com.mysql.cj.jdbc.Driver
       SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka:9092
       SPRING_JPA_HIBERNATE_DDL_AUTO: update
-      PRODUCT_SERVICE_URL: http://product-service:8081
+      PRODUCT_SERVICE_URL: http://product-service
+      EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://eureka-server:8761/eureka
     depends_on:
       mysql:
         condition: service_healthy
@@ -120,25 +123,49 @@ services:
       SPRING_DATASOURCE_DRIVER_CLASS_NAME: com.mysql.cj.jdbc.Driver
       SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka:9092
       SPRING_JPA_HIBERNATE_DDL_AUTO: update
+      ORDER_SERVICE_URL: http://order-service
+      EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://eureka-server:8761/eureka
     depends_on:
       mysql:
         condition: service_healthy
       kafka:
         condition: service_started
 
+  eureka-server:
+    build:
+      context: .
+      dockerfile: eureka-server/Dockerfile
+    image: ${DOCKER_REGISTRY:-sumitmote}/eureka-server:${IMAGE_TAG:-latest}
+    container_name: kafka-shop-eureka
+    restart: unless-stopped
+    ports:
+      - "8761:8761"
+
+  api-gateway:
+    build:
+      context: .
+      dockerfile: api-gateway/Dockerfile
+    image: ${DOCKER_REGISTRY:-sumitmote}/api-gateway:${IMAGE_TAG:-latest}
+    container_name: kafka-shop-gateway
+    restart: unless-stopped
+    ports:
+      - "9090:9090"
+    environment:
+      EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://eureka-server:8761/eureka
+    depends_on:
+      - eureka-server
+
   kafka-shop-ui:
     build:
       context: ./kafka-shop-ui
       dockerfile: Dockerfile
     image: ${DOCKER_REGISTRY:-sumitmote}/kafka-shop-ui:${IMAGE_TAG:-latest}
+    container_name: kafka-shop-ui
     restart: unless-stopped
     ports:
       - "4200:80"
     depends_on:
-      - product-service
-      - inventory-service
-      - order-service
-      - notification-service
+      - api-gateway
 
 volumes:
   mysql-data:

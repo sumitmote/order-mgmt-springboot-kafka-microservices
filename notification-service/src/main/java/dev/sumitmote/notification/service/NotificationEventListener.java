@@ -32,12 +32,13 @@ public class NotificationEventListener {
     public NotificationEventListener(NotificationRepository repository,
                                    EmailService emailService,
                                    SmsService smsService,
-                                   @Value("${order-service.url:http://localhost:8083}") String orderServiceUrl) {
+                                   @Value("${order-service.url:http://order-service}") String orderServiceUrl,
+                                   RestClient.Builder restClientBuilder) {
         this.repository = repository;
         this.emailService = emailService;
         this.smsService = smsService;
         this.orderServiceUrl = orderServiceUrl;
-        this.restClient = RestClient.builder().baseUrl(orderServiceUrl).build();
+        this.restClient = restClientBuilder.baseUrl(orderServiceUrl).build();
     }
 
     @KafkaListener(topics = "order.placed")

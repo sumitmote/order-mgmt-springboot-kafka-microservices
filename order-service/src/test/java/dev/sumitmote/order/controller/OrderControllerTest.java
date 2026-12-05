@@ -40,7 +40,7 @@ class OrderControllerTest {
         private final Map<String, UserProfile> profiles = new HashMap<>();
 
         StubOrderService() {
-            super(null, null, null, null, null);
+            super(null, null, null, null, null, null);
         }
 
         @Override
