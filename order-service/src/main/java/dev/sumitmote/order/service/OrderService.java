@@ -22,6 +22,7 @@ import dev.sumitmote.order.repository.OrderRepository;
 import dev.sumitmote.order.repository.UserProfileRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.kafka.core.KafkaTemplate;
 import org.springframework.stereotype.Service;
@@ -47,12 +48,13 @@ public class OrderService {
                         CustomerWalletRepository walletRepository,
                         UserProfileRepository userProfileRepository,
                         KafkaTemplate<String, Object> kafkaTemplate,
-                        RestClient productServiceClient) {
+                        RestClient.Builder productServiceClientBuilder,
+                        @Value("${product-service.url:http://product-service}") String productServiceUrl) {
         this.repository = repository;
         this.walletRepository = walletRepository;
         this.userProfileRepository = userProfileRepository;
         this.kafkaTemplate = kafkaTemplate;
-        this.productServiceClient = productServiceClient;
+        this.productServiceClient = productServiceClientBuilder.baseUrl(productServiceUrl).build();
     }
 
     public List<CustomerOrder> findAll() {

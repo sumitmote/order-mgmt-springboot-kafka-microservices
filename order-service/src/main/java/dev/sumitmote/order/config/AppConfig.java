@@ -1,7 +1,7 @@
 package dev.sumitmote.order.config;
 
 import org.apache.kafka.clients.admin.NewTopic;
-import org.springframework.beans.factory.annotation.Value;
+import org.springframework.cloud.client.loadbalancer.LoadBalanced;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.kafka.config.TopicBuilder;
@@ -32,7 +32,8 @@ public class AppConfig {
     }
 
     @Bean
-    public RestClient productServiceClient(@Value("${product-service.url}") String baseUrl) {
-        return RestClient.builder().baseUrl(baseUrl).build();
+    @LoadBalanced
+    public RestClient.Builder productServiceRestClientBuilder() {
+        return RestClient.builder();
     }
 }
