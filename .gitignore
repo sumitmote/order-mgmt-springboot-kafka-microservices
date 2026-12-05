@@ -40,3 +40,7 @@ node_modules/
 # Runtime logs
 *.log
 *.err
+
+# Auth service: generated RSA keys and local H2 database
+keys/
+auth-service/data/

@@ -12,6 +12,7 @@ import dev.sumitmote.notification.repository.NotificationRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.cloud.client.loadbalancer.LoadBalanced;
 import org.springframework.kafka.annotation.KafkaListener;
 import org.springframework.messaging.handler.annotation.Payload;
 import org.springframework.stereotype.Component;
@@ -32,12 +33,13 @@ public class NotificationEventListener {
     public NotificationEventListener(NotificationRepository repository,
                                    EmailService emailService,
                                    SmsService smsService,
-                                   @Value("${order-service.url:http://localhost:8083}") String orderServiceUrl) {
+                                   @LoadBalanced RestClient.Builder restClientBuilder,
+                                   @Value("${order-service.url:http://ORDER-SERVICE}") String orderServiceUrl) {
         this.repository = repository;
         this.emailService = emailService;
         this.smsService = smsService;
         this.orderServiceUrl = orderServiceUrl;
-        this.restClient = RestClient.builder().baseUrl(orderServiceUrl).build();
+        this.restClient = restClientBuilder.baseUrl(orderServiceUrl).build();
     }
 
     @KafkaListener(topics = "order.placed")

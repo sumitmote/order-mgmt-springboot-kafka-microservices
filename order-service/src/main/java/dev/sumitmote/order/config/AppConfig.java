@@ -7,6 +7,7 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.kafka.config.TopicBuilder;
 import org.springframework.kafka.support.converter.RecordMessageConverter;
 import org.springframework.kafka.support.converter.StringJsonMessageConverter;
+import org.springframework.cloud.client.loadbalancer.LoadBalanced;
 import org.springframework.web.client.RestClient;
 
 @Configuration
@@ -32,7 +33,15 @@ public class AppConfig {
     }
 
     @Bean
-    public RestClient productServiceClient(@Value("${product-service.url}") String baseUrl) {
-        return RestClient.builder().baseUrl(baseUrl).build();
+    public RestClient productServiceClient(@LoadBalanced RestClient.Builder builder,
+                                           @Value("${product-service.url}") String baseUrl) {
+        return builder.baseUrl(baseUrl).build();
+    }
+
+    /** Builder whose requests resolve service names (e.g. http://PRODUCT-SERVICE) through Eureka. */
+    @Bean
+    @LoadBalanced
+    public RestClient.Builder loadBalancedRestClientBuilder() {
+        return RestClient.builder();
     }
 }

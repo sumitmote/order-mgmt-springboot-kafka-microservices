@@ -1,6 +1,30 @@
 {
-  "/api/products": { "target": "http://localhost:8081", "secure": false },
-  "/api/inventory": { "target": "http://localhost:8082", "secure": false },
-  "/api/orders": { "target": "http://localhost:8083", "secure": false },
-  "/api/notifications": { "target": "http://localhost:8084", "secure": false }
+  "/api/auth": {
+    "target": "http://localhost:8085",
+    "secure": false
+  },
+  "/api/products": {
+    "target": "http://localhost:8081",
+    "secure": false
+  },
+  "/api/inventory": {
+    "target": "http://localhost:8082",
+    "secure": false
+  },
+  "/api/orders": {
+    "target": "http://localhost:8083",
+    "secure": false
+  },
+  "/api/notifications": {
+    "target": "http://localhost:8084",
+    "secure": false
+  },
+  "/oauth2/authorization": {
+    "target": "http://localhost:8085",
+    "secure": false
+  },
+  "/login/oauth2": {
+    "target": "http://localhost:8085",
+    "secure": false
+  }
 }
