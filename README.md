@@ -1,119 +1,506 @@
-# Kafka Order Management (Spring Boot + Angular)
+# Kafka Order Management
 
-A learning project: Spring Boot microservices behind a Spring Cloud Gateway, discovered through Eureka, talking to each other over Apache Kafka and HTTP, with MySQL persistence and an Angular 21 UI.
+A Spring Boot microservices order-management application with an Angular 21 UI, JWT authentication, optional Google/Slack OAuth2 login, Apache Kafka event processing, Eureka service discovery, and MySQL persistence.
 
-> **Implementation reference:** this README is the source of truth for the current architecture. Read it before making any implementation change, and update it when the architecture changes.
+## Application URLs
+
+| Component | URL |
+|---|---|
+| Angular UI | http://localhost:4200 |
+| API Gateway | http://localhost:9090 |
+| Auth Service | http://localhost:8085 |
+| Eureka Dashboard | http://localhost:8761 |
+| Product Service | http://localhost:8081 |
+| Inventory Service | http://localhost:8082 |
+| Order Service | http://localhost:8083 |
+| Notification Service | http://localhost:8084 |
+| MySQL | localhost:3307 |
+| Kafka | localhost:9092 |
+
+Default local admin:
+
+```text
+Username: admin
+Password: Admin@12345
+```
+
+Change these credentials through environment variables instead of using the defaults in deployed environments.
 
 ## Architecture
 
-```
-Browser ── :4200 ──► kafka-shop-ui (nginx) ── /api/ ──► api-gateway :9090
-                          │ /oauth2/authorization/*          │  (lb:// via Eureka)
-                          ▼                                   │
-                    auth-service :8085 ◄────────────────────────┤
-                                                                │
-                  ┌──────────────┬──────────────┬───────────────┴──┬──────────────────┐
-                  ▼              ▼              ▼                  ▼
-           product-service  inventory-service  order-service  notification-service
-              :8081            :8082            :8083           :8084
-                  ▲                                 │                  │
-                  └───── PRODUCT-SERVICE (lb) ──────┘                  │
-                                                      ORDER-SERVICE (lb)┘
+```text
+Angular UI (:4200)
+    |-- /api/** ------------------> API Gateway (:9090)
+    |                                  |-- Eureka load balancing
+    |                                  |-- JWT verification
+    |                                  +-- Microservices
+    |
+    +-- /oauth2/authorization/** --> Auth Service (:8085)
 
-Service discovery: eureka-server :8761 (every service above registers here)
-Messaging:        Kafka (apache/kafka 3.9.1, :9092)
-Storage:          MySQL 8.0 (:3307 on host, :3306 in the container), one schema per service
-```
+Auth Service
+    |-- RS256 access/refresh tokens
+    |-- Optional Google OIDC login
+    |-- Optional Slack OIDC login
+    +-- RSA public JWKS at /.well-known/jwks.json
 
-### Kafka event flow
-
-```
-product-service   --product.created-->  inventory-service  (creates stock row, default 10)
-order-service     --order.placed----->  inventory-service  (reserves stock, idempotent)
-                                    └->  notification-service ("Order X placed")
-inventory-service --inventory.result->  order-service (PLACED -> CONFIRMED / REJECTED, refunds wallet if rejected)
-                                    └->  notification-service ("Laptop stock reduced by 2, 8 left")
-order-service     --order.cancelled-->  inventory-service  (reverts reserved stock)
-                                    └->  notification-service ("Order X cancelled, refunded to wallet")
+Microservices communicate with MySQL and Apache Kafka
 ```
 
-## Services
+### Services
 
-| Service | Port | Responsibility | Gateway route | Database |
-|---|---|---|---|---|
-| eureka-server | 8761 | Service registry (does not register itself) | — | — |
-| api-gateway | 9090 | Routes `/api/**` to services by name (`lb://`); verifies JWTs at the edge | — | — |
-| auth-service | 8085 | Registration, login, refresh, Google/Slack OIDC login, JWT signing (RS256), JWKS | `/api/auth/**`, `/oauth2/**`, `/login/**`, `/.well-known/**` | `auth_db` |
-| product-service | 8081 | Catalogue (icon, name, price, description) | `/api/products/**` | `product_db` |
-| inventory-service | 8082 | Stock levels and reservation | `/api/inventory/**` | `inventory_db` |
-| order-service | 8083 | Orders, cancellation, wallet ($2000 default), user profile | `/api/orders/**` | `order_db` |
-| notification-service | 8084 | Stores notifications, sends free Email & SMS to profile email/mobile | `/api/notifications/**` | `notification_db` |
-| kafka-shop-ui | 4200 | Angular UI served by nginx; `/api/` and `/oauth2/authorization/` proxied | — | — |
+| Service | Port | Responsibility | Database |
+|---|---:|---|---|
+| Eureka Server | 8761 | Service discovery | — |
+| API Gateway | 9090 | Routes and validates requests | — |
+| Auth Service | 8085 | Login, registration, refresh, OAuth2, JWKS | `auth_db` |
+| Product Service | 8081 | Product catalogue | `product_db` |
+| Inventory Service | 8082 | Stock and reservations | `inventory_db` |
+| Order Service | 8083 | Orders, wallets, profile, cancellation | `order_db` |
+| Notification Service | 8084 | Order notifications | `notification_db` |
+| Angular UI | 4200 | Customer and administrator interface | — |
 
-### REST endpoints
-- auth: `POST /api/auth/register`, `POST /api/auth/login`, `POST /api/auth/refresh`, `POST /api/auth/logout`, `GET /api/auth/me`, `GET /.well-known/jwks.json`
-- product: `GET/POST /api/products`, `GET/PUT/DELETE /api/products/{id}`
-- inventory: `GET/POST /api/inventory`, `GET/PUT/DELETE /api/inventory/{productId}`
-- order: `POST/GET /api/orders`, `GET /api/orders/{id}`, `POST /api/orders/{id}/cancel`, `GET /api/orders/wallet/{customerName}`, `GET/PUT /api/orders/profile/{customerName}`
-- notification: `GET/DELETE /api/notifications`, `DELETE /api/notifications/{id}`, `/unread-count`, `PUT /read-all`
+## Features
 
-## Kafka conventions
-- Producers use `KafkaTemplate` with `JsonSerializer`, with type headers disabled (`spring.json.add.type.headers=false`). Messages are keyed by id, so the same key goes to the same partition and keeps its order.
-- Consumers use `@KafkaListener` with String deserializers and `StringJsonMessageConverter`. Each service owns its own event records, so there are no shared classes between services.
-- Independent consumer groups: inventory and notification both receive every `order.placed`.
-- Topics are created in code with `NewTopic` (3 partitions).
-- The inventory consumer is idempotent: it records processed order ids, so redelivery does not reduce stock twice.
-- Known gap: there is a window between the DB commit and the Kafka publish in each service (dual-write). The outbox pattern would close it; it is not implemented yet.
+### Customer UI
 
-## Authentication and roles
+A customer can:
 
-`auth-service` is the only issuer of tokens. The gateway and every other service verify access tokens offline using its public keys (`/.well-known/jwks.json`); nothing is trusted just because a request reached the gateway.
+- Register and log in.
+- Browse products and stock levels.
+- Add products to the cart.
+- Place orders using the customer wallet.
+- View and cancel placed or confirmed orders.
+- Edit email, mobile number, address, and profile picture.
+- Receive in-app order notifications.
 
-- **Tokens:** RS256-signed access tokens (15 min) carry `sub` (username), `email` and `roles`. Refresh tokens (7 days) are random, stored only as SHA-256 hashes, and rotated on every refresh.
-- **Roles:** `ROLE_ADMIN` and `ROLE_CUSTOMER`. Self-registration always creates a customer. The first admin is created on startup from `ADMIN_USERNAME` / `ADMIN_PASSWORD` / `ADMIN_EMAIL`.
-- **Google and Slack:** "Sign in with Google" and "Sign in with Slack" use OpenID Connect. The account is linked to a local user by verified email. New users get `ROLE_CUSTOMER`. The browser is redirected to `UI_CALLBACK_URL` with the tokens in the URL fragment.
-- **Keys:** the RSA signing key pair is generated under `JWT_KEY_DIR` (default `./keys/`, git-ignored) on first start. Keep it stable between restarts, or every issued token becomes invalid — under Docker it lives in the `auth-keys` volume.
+### Admin UI
 
-| Area | Anonymous | Customer | Admin |
-|---|---|---|---|
-| Product catalogue (GET) | yes | yes | yes |
-| Product create/update/delete | no | no | yes |
-| Inventory read | no | yes | yes |
-| Inventory create/update/delete | no | no | yes |
-| Orders: list, place, cancel, wallet, profile | no | own customer name only | all customers |
-| Notifications: read, mark read, dismiss | no | yes | yes |
-| Notifications: delete all | no | no | yes |
+Signing in with a `ROLE_ADMIN` account shows an admin-only dashboard instead of the customer shop. The dashboard provides:
 
-Notifications are not tied to a customer in the data model, so any signed-in customer can read and dismiss them. Per-customer notifications would need a customer field on the notification record.
+- Product stock management.
+- User list and email/password editing.
+- User removal.
+- All placed orders across customers.
+- Order cancellation for placed or confirmed orders.
+- Editing the administrator profile.
 
-Environment variables used by auth-service (defaults are for local development only):
+Customer shopping controls, wallet controls, and cart placement are hidden for admins.
 
-- `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`: redirect URI `http://localhost:8085/login/oauth2/code/google`
-- `SLACK_CLIENT_ID`, `SLACK_CLIENT_SECRET`: redirect URI `http://localhost:8085/login/oauth2/code/slack`
-- `ADMIN_USERNAME`, `ADMIN_PASSWORD`, `ADMIN_EMAIL`, `UI_CALLBACK_URL`, `JWT_KEY_DIR`
+## Authentication
 
-Every resource service and the gateway read `AUTH_JWKS_URI` (default `http://localhost:8085/.well-known/jwks.json`).
+### JWT login
 
-Quick check with curl:
+The auth service:
 
+- Uses RSA/RS256 JWT access tokens.
+- Issues access tokens for 15 minutes.
+- Issues random refresh tokens for 7 days.
+- Stores only SHA-256 refresh-token hashes.
+- Rotates refresh tokens on refresh.
+- Publishes public signing keys at:
+
+```text
+http://localhost:8085/.well-known/jwks.json
 ```
-curl -X POST http://localhost:8085/api/auth/login -H "Content-Type: application/json" -d '{"username":"admin","password":"Admin@12345"}'
-curl http://localhost:8081/api/products -H "Authorization: Bearer <accessToken>"
+
+JWT endpoints:
+
+```text
+POST /api/auth/register
+POST /api/auth/login
+POST /api/auth/refresh
+POST /api/auth/logout
+GET  /api/auth/me
+GET  /api/auth/admin/users
+PUT  /api/auth/admin/users/{id}
+DELETE /api/auth/admin/users/{id}
+```
+
+Admin user endpoints require `ROLE_ADMIN`.
+
+### OAuth2 login
+
+Google and Slack use OpenID Connect. OAuth2 is optional and is disabled unless real provider credentials are supplied.
+
+#### Google configuration
+
+Create a **Web application** OAuth client in Google Cloud Console.
+
+Authorized redirect URI:
+
+```text
+http://localhost:8085/login/oauth2/code/google
+```
+
+Add the credentials to `.env`:
+
+```dotenv
+GOOGLE_CLIENT_ID=your-google-client-id.apps.googleusercontent.com
+GOOGLE_CLIENT_SECRET=your-google-client-secret
+```
+
+For testing apps, add test users in Google Cloud Console. Do not commit real credentials.
+
+#### Slack configuration
+
+Create a Slack app and configure an OAuth redirect URL:
+
+```text
+http://localhost:8085/login/oauth2/code/slack
+```
+
+Add scopes `openid`, `profile`, and `email`, then add:
+
+```dotenv
+SLACK_CLIENT_ID=your-slack-client-id
+SLACK_CLIENT_SECRET=your-slack-client-secret
 ```
 
 ## Configuration
-- Each service reads its settings from `src/main/resources/application.properties`, pointing at `localhost` for local runs.
-- Under Docker Compose, `docker-compose.yml` overrides those values through environment variables: MySQL is reached at host `mysql`, Kafka at `kafka:9092`, Eureka at `http://eureka-server:8761/eureka`, and auth-service at `http://auth-service:8085`.
-- Datasource credentials are `kafkaapp` / `kafkaapp`. The MySQL init script `docker/mysql/init.sql` creates the five databases (`auth_db`, `product_db`, `inventory_db`, `order_db`, `notification_db`) and grants access.
-- `spring.jpa.hibernate.ddl-auto=update` creates and updates tables on startup.
-- `.env` (copied from `.env.example`) sets `DOCKER_REGISTRY` and `IMAGE_TAG` for Compose and image names, plus the optional Google/Slack credentials above. Do not commit real secrets.
 
-## Run locally (without Docker for the services)
+Copy the example environment file:
 
-Prerequisites: JDK 21+, Maven, Node 22+. MySQL and Kafka must be reachable on `localhost` (`3306` and `9092`). Start Eureka first, then auth-service, then the rest.
-
+```powershell
+Copy-Item .env.example .env
 ```
-mvn clean install -DskipTests
+
+Available Docker variables:
+
+```dotenv
+DOCKER_REGISTRY=sumitmote
+IMAGE_TAG=1.0.1
+
+ADMIN_USERNAME=admin
+ADMIN_PASSWORD=Admin@12345
+ADMIN_EMAIL=admin@example.com
+
+GOOGLE_CLIENT_ID=
+GOOGLE_CLIENT_SECRET=
+SLACK_CLIENT_ID=
+SLACK_CLIENT_SECRET=
+```
+
+MySQL configuration:
+
+```text
+Host from Docker: mysql:3306
+Host from Windows: localhost:3307
+Username: kafkaapp
+Password: kafkaapp
+Root password: rootpassword
+```
+
+The init script creates:
+
+```text
+auth_db
+product_db
+inventory_db
+order_db
+notification_db
+```
+
+The RSA key pair persists in the Docker `auth-keys` volume. Removing that volume invalidates previously issued tokens.
+
+## Run with Docker Compose
+
+### Prerequisites
+
+- Docker Desktop running
+- Windows PowerShell
+- 8 GB RAM recommended
+
+### Start
+
+From the project root:
+
+```powershell
+docker compose up -d --build
+```
+
+Check status:
+
+```powershell
+docker compose ps
+```
+
+Start or restart only the auth stack:
+
+```powershell
+docker compose up -d --build mysql auth-service eureka-server api-gateway kafka-shop-ui
+```
+
+### Stop
+
+```powershell
+docker compose down
+```
+
+Remove containers and local database/JWT-key volumes:
+
+```powershell
+docker compose down -v
+```
+
+The `-v` form deletes MySQL data and JWT signing keys.
+
+## Test the application
+
+### 1. Open the UI
+
+```text
+http://localhost:4200
+```
+
+Use **Ctrl+F5** after rebuilding the UI to bypass browser cache.
+
+### 2. Test customer registration
+
+```powershell
+$body = @{
+  username = "customer1"
+  email = "customer1@example.com"
+  password = "Customer@12345"
+} | ConvertTo-Json
+
+Invoke-RestMethod `
+  -Uri "http://localhost:8085/api/auth/register" `
+  -Method Post `
+  -ContentType "application/json" `
+  -Body $body
+```
+
+### 3. Test login
+
+```powershell
+$body = @{
+  username = "admin"
+  password = "Admin@12345"
+} | ConvertTo-Json
+
+$tokens = Invoke-RestMethod `
+  -Uri "http://localhost:8085/api/auth/login" `
+  -Method Post `
+  -ContentType "application/json" `
+  -Body $body
+
+$tokens
+```
+
+### 4. Test the access token
+
+```powershell
+Invoke-RestMethod `
+  -Uri "http://localhost:8085/api/auth/me" `
+  -Headers @{ Authorization = "Bearer $($tokens.accessToken)" }
+```
+
+### 5. Verify JWKS
+
+```powershell
+Invoke-RestMethod "http://localhost:8085/.well-known/jwks.json"
+```
+
+### 6. Test through the gateway
+
+```powershell
+Invoke-RestMethod `
+  -Uri "http://localhost:9090/api/products" `
+  -Headers @{ Authorization = "Bearer $($tokens.accessToken)" }
+```
+
+### 7. Test profile saving
+
+Log in with the same customer name used for shopping, open the profile dialog, and update:
+
+- Email
+- Mobile
+- Address
+- Profile picture or preset avatar
+
+The profile is saved in `order_db.user_profiles`.
+
+### 8. Test admin features
+
+Log in as `admin`, then verify:
+
+- Stock values can be changed.
+- Users can have their email/password updated.
+- Non-admin users can be removed.
+- Orders placed by customers are visible.
+- A placed or confirmed order can be cancelled.
+
+The admin account itself cannot be removed from the UI.
+
+## Kafka event flow
+
+```text
+Order placed
+  -> Inventory Service reserves stock
+  -> Inventory result sent back to Order Service
+  -> Order becomes CONFIRMED or REJECTED
+  -> Notification Service creates order notifications
+
+Order cancelled
+  -> Inventory stock is restored
+  -> Wallet is refunded
+  -> Cancellation notification is created
+```
+
+Useful Kafka command:
+
+```powershell
+docker exec kafka-shop-kafka /opt/kafka/bin/kafka-console-consumer.sh `
+  --bootstrap-server localhost:9092 `
+  --topic order.placed `
+  --from-beginning
+```
+
+## REST endpoints
+
+### Auth
+
+```text
+POST /api/auth/register
+POST /api/auth/login
+POST /api/auth/refresh
+POST /api/auth/logout
+GET  /api/auth/me
+GET  /api/auth/admin/users
+PUT  /api/auth/admin/users/{id}
+DELETE /api/auth/admin/users/{id}
+```
+
+### Products
+
+```text
+GET    /api/products
+POST   /api/products
+GET    /api/products/{id}
+PUT    /api/products/{id}
+DELETE /api/products/{id}
+```
+
+### Inventory
+
+```text
+GET    /api/inventory
+POST   /api/inventory
+GET    /api/inventory/{productId}
+PUT    /api/inventory/{productId}
+DELETE /api/inventory/{productId}
+```
+
+### Orders
+
+```text
+GET  /api/orders
+POST /api/orders
+GET  /api/orders/{id}
+POST /api/orders/{id}/cancel
+GET  /api/orders/wallet/{customerName}
+GET  /api/orders/profile/{customerName}
+PUT  /api/orders/profile/{customerName}
+```
+
+### Notifications
+
+```text
+GET    /api/notifications
+GET    /api/notifications/unread-count
+PUT    /api/notifications/read-all
+DELETE /api/notifications/{id}
+DELETE /api/notifications
+```
+
+## Troubleshooting
+
+### Auth service does not start
+
+```powershell
+docker compose ps mysql auth-service
+docker compose logs --tail=100 auth-service
+```
+
+Confirm MySQL is healthy and `auth_db` is granted to `kafkaapp`.
+
+### JWKS is unavailable
+
+```powershell
+curl.exe -v http://localhost:8085/.well-known/jwks.json
+```
+
+A working response is HTTP `200` with a JSON `keys` array.
+
+### Google OAuth reports invalid client
+
+Confirm:
+
+- `.env` contains a real Google client ID and secret.
+- The Google OAuth client is a **Web application**.
+- This redirect URI is registered:
+
+```text
+http://localhost:8085/login/oauth2/code/google
+```
+
+- The Google OAuth app includes the tester account under Test users.
+- Auth service was recreated after changing `.env`.
+
+### Profile update fails
+
+Confirm `order_db.user_profiles` exists:
+
+```powershell
+docker exec kafka-shop-mysql mysql -uroot -prootpassword `
+  -e "SHOW TABLES FROM order_db;"
+```
+
+The table should include a `profile_picture LONGTEXT` column. Restart the order service after rebuilding:
+
+```powershell
+docker compose up -d --build order-service
+```
+
+### View logs
+
+```powershell
+docker compose logs -f auth-service
+docker compose logs -f order-service
+docker compose logs -f inventory-service
+docker compose logs -f notification-service
+docker compose logs -f kafka-shop-ui
+```
+
+## Postman
+
+Import:
+
+```text
+postman/kafka-order-management.postman_collection.json
+```
+
+The collection contains authentication and microservice requests.
+
+## Run locally without Docker
+
+Prerequisites:
+
+- JDK 21+
+- Maven
+- Node 22+
+- Local MySQL on port 3306
+- Local Kafka on port 9092
+
+Build:
+
+```powershell
+mvn clean package -DskipTests
+```
+
+Start Eureka and the services individually, then Angular:
+
+```powershell
 java -jar eureka-server/target/eureka-server-1.0.0-SNAPSHOT.jar
 java -jar auth-service/target/auth-service-1.0.0-SNAPSHOT.jar
 java -jar api-gateway/target/api-gateway-1.0.0-SNAPSHOT.jar
@@ -124,60 +511,15 @@ java -jar notification-service/target/notification-service-1.0.0-SNAPSHOT.jar
 
 cd kafka-shop-ui
 npm install
-npm start        # http://localhost:4200 (proxies /api and /oauth2/authorization to localhost:9090/8085)
+npm start
 ```
 
-## Run with Docker Compose
+## Known design gaps
 
-```powershell
-Copy-Item .env.example .env
-docker compose up --build -d
-docker compose ps
-```
+- The notification model is currently not associated with a single customer, so notification access is not fully isolated by customer.
+- Kafka publishing is not protected by an outbox transaction.
+- OAuth2 providers require externally created real credentials.
 
-Endpoints:
+## Contributor
 
-- Angular UI: `http://localhost:4200`
-- API gateway: `http://localhost:9090`
-- Auth service: `http://localhost:8085` (published directly so OAuth2 redirect URIs work)
-- Eureka dashboard: `http://localhost:8761`
-- Product: `http://localhost:8081`, Inventory: `http://localhost:8082`, Order: `http://localhost:8083`, Notification: `http://localhost:8084`
-- MySQL: `localhost:3307` (user `kafkaapp`, password `kafkaapp`)
-- Kafka: `localhost:9092`
-
-Useful commands:
-
-```powershell
-docker compose logs -f
-docker compose logs -f order-service
-docker compose down
-docker compose down -v   # removes all database data AND the generated JWT keys
-docker exec -it kafka-shop-mysql mysql -u kafkaapp -pkafkaapp
-```
-
-### Push images
-
-```powershell
-.\push-images.ps1
-.\push-images.ps1 -Registry "sumitmote" -Tag "1.0.0"
-```
-
-The script builds and pushes `<registry>/<service>:<tag>` for eureka-server, api-gateway, auth-service, product-service, inventory-service, order-service, notification-service and kafka-shop-ui. Log in to Docker Hub first (the script also runs `docker login` interactively).
-
-Each backend Dockerfile is a two-stage build: Maven (`maven:3.9-eclipse-temurin-21`) packages the module, then `eclipse-temurin:21-jre` runs the jar. The UI Dockerfile builds with Node 22 and serves the result with nginx.
-
-## Watching Kafka
-```
-docker exec kafka-shop-kafka /opt/kafka/bin/kafka-console-consumer.sh --bootstrap-server localhost:9092 --topic order.placed --from-beginning
-```
-In Git Bash, prefix with `MSYS_NO_PATHCONV=1`.
-
-## Postman
-Import `postman/kafka-order-management.postman_collection.json`. It has an Auth folder (register, login, refresh, me, logout) that saves `accessToken`/`refreshToken` as collection variables, sent as Bearer auth on every other request.
-
-## Notes
-- The outbox pattern (see Kafka conventions above) is a known, intentional gap.
-
-## Contributors
-
-- **Sumit Mote** — project creator and maintainer
+Sumit Mote — project creator and maintainer

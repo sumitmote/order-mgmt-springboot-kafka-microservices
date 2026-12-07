@@ -3,6 +3,8 @@ package dev.sumitmote.auth.entity;
 import java.util.HashSet;
 import java.util.Set;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
+
 import jakarta.persistence.CollectionTable;
 import jakarta.persistence.Column;
 import jakarta.persistence.ElementCollection;
@@ -29,6 +31,7 @@ public class AppUser {
     private String email;
 
     /** Null for users who only sign in through Google or Slack. */
+    @JsonIgnore
     private String passwordHash;
 
     /** "local", "google" or "slack". */
@@ -58,4 +61,5 @@ public class AppUser {
     public String getProvider() { return provider; }
     public Set<String> getRoles() { return roles; }
     public void setPasswordHash(String passwordHash) { this.passwordHash = passwordHash; }
+    public void setEmail(String email) { this.email = email; }
 }

@@ -3,7 +3,6 @@ package dev.sumitmote.order.entity;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Id;
-import jakarta.persistence.Lob;
 import jakarta.persistence.Table;
 
 @Entity
@@ -20,8 +19,7 @@ public class UserProfile {
     @Column(length = 500)
     private String address;
 
-    @Lob
-    @Column(name = "profile_picture", columnDefinition = "CLOB")
+    @Column(name = "profile_picture", columnDefinition = "LONGTEXT")
     private String profilePicture;
 
     protected UserProfile() {

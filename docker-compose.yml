@@ -63,10 +63,11 @@ services:
       # ADMIN_PASSWORD: change-me
       # ADMIN_EMAIL: admin@example.com
       # Optional: fill in via the top-level .env to enable Google/Slack sign-in.
-      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
-      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
-      SLACK_CLIENT_ID: ${SLACK_CLIENT_ID:-}
-      SLACK_CLIENT_SECRET: ${SLACK_CLIENT_SECRET:-}
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-replace-me}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-replace-me}
+      SLACK_CLIENT_ID: ${SLACK_CLIENT_ID:-replace-me}
+      SLACK_CLIENT_SECRET: ${SLACK_CLIENT_SECRET:-replace-me}
+      SERVER_FORWARD_HEADERS_STRATEGY: framework
     volumes:
       - auth-keys:/app/keys
     depends_on:

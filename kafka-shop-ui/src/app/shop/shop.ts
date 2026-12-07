@@ -6,7 +6,7 @@ import { AuthService } from '../auth/auth.service';
 interface Product { id: number; name: string; description: string; price: number; icon: string; }
 interface InventoryItem { productId: number; quantity: number; }
 interface OrderLine { productId: number; productName: string; price: number; quantity: number; }
-interface Order { id: string; status: string; statusReason: string | null; totalAmount: number; createdAt: string; items: OrderLine[]; }
+interface Order { id: string; customerName: string; status: string; statusReason: string | null; totalAmount: number; createdAt: string; items: OrderLine[]; }
 interface AppNotification {
   id: number;
   type: string;
@@ -27,6 +27,7 @@ interface UserProfile {
   address: string;
   profilePicture: string;
 }
+interface AdminUser { id: number; username: string; email: string; provider: string; roles: string[]; }
 
 @Component({
   selector: 'app-shop',
@@ -78,8 +79,18 @@ export class Shop implements OnInit, OnDestroy {
   protected readonly hasInsufficientBalance = computed(() =>
     this.cartTotal() > this.walletBalance());
 
+  // Admin
+  protected readonly adminUsers = signal<AdminUser[]>([]);
+  protected readonly adminSaving = signal(false);
+
   ngOnInit(): void {
     this.http.get<Product[]>('/api/products').subscribe(p => this.products.set(p));
+    if (this.auth.isAdmin()) {
+      this.fetchProfile();
+      this.fetchAdminData();
+      this.timer = setInterval(() => this.fetchAdminData(), 3000);
+      return;
+    }
     this.fetchProfile();
     this.refresh();
     this.timer = setInterval(() => this.refresh(), 3000);
@@ -186,6 +197,21 @@ export class Shop implements OnInit, OnDestroy {
     this.http.get<Order[]>('/api/orders').subscribe({
       next: o => this.orders.set(o),
       error: () => { }
+    });
+  }
+
+  private fetchAdminData(): void {
+    this.http.get<AdminUser[]>('/api/auth/admin/users').subscribe({
+      next: users => this.adminUsers.set(users),
+      error: () => {}
+    });
+    this.http.get<InventoryItem[]>('/api/inventory').subscribe({
+      next: items => this.stock.set(Object.fromEntries(items.map(i => [i.productId, i.quantity]))),
+      error: () => {}
+    });
+    this.http.get<Order[]>('/api/orders').subscribe({
+      next: o => this.orders.set(o),
+      error: () => {}
     });
   }
 
@@ -304,5 +330,34 @@ export class Shop implements OnInit, OnDestroy {
     if (opening && this.unread() > 0) {
       this.http.put('/api/notifications/read-all', {}).subscribe(() => this.unread.set(0));
     }
+  }
+
+  protected updateStock(productId: number, quantity: number): void {
+    if (!Number.isInteger(quantity) || quantity < 0) return;
+    this.http.put<InventoryItem>(`/api/inventory/${productId}`, { quantity }).subscribe({
+      next: item => this.stock.update(s => ({ ...s, [item.productId]: item.quantity }))
+    });
+  }
+
+  protected updateUser(user: AdminUser, email: string, password: string): void {
+    this.adminSaving.set(true);
+    this.http.put<AdminUser>(`/api/auth/admin/users/${user.id}`, { email, password }).subscribe({
+      next: updated => {
+        this.adminUsers.update(users => users.map(u => u.id === updated.id ? updated : u));
+        this.adminSaving.set(false);
+      },
+      error: () => this.adminSaving.set(false)
+    });
+  }
+
+  protected deleteUser(user: AdminUser): void {
+    if (!confirm(`Remove user '${user.username}'?`)) return;
+    this.http.delete(`/api/auth/admin/users/${user.id}`).subscribe({
+      next: () => this.adminUsers.update(users => users.filter(u => u.id !== user.id))
+    });
+  }
+
+  protected customerNameOf(order: Order): string {
+    return order.customerName;
   }
 }

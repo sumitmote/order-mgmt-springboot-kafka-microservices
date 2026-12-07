@@ -1,8 +1,9 @@
 package dev.sumitmote.auth.service;
 
+import dev.sumitmote.auth.dto.AdminUserRequest;
 import java.time.Instant;
+import java.util.List;
 import java.util.Set;
-
 import dev.sumitmote.auth.dto.LoginRequest;
 import dev.sumitmote.auth.dto.RegisterRequest;
 import dev.sumitmote.auth.dto.TokenResponse;
@@ -91,5 +92,31 @@ public class AuthService {
             }
             return users.save(new AppUser(username, email, null, provider, Set.of(ROLE_CUSTOMER)));
         });
+    }
+
+    public List<AppUser> listUsers() {
+        return users.findAll();
+    }
+
+    @Transactional
+    public AppUser updateUser(Long userId, AdminUserRequest request) {
+        AppUser user = users.findById(userId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "User not found"));
+        if (!request.email().equals(user.getEmail()) && users.existsByEmail(request.email())) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Email already in use");
+        }
+        user.setEmail(request.email());
+        if (request.password() != null && !request.password().isBlank()) {
+            user.setPasswordHash(passwordEncoder.encode(request.password()));
+        }
+        return users.save(user);
+    }
+
+    @Transactional
+    public void deleteUser(Long userId) {
+        AppUser user = users.findById(userId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "User not found"));
+        refreshTokens.deleteByUser(user);
+        users.delete(user);
     }
 }
