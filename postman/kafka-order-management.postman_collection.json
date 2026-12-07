@@ -5,26 +5,281 @@
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "variable": [
-    { "key": "productUrl", "value": "http://localhost:8081" },
-    { "key": "inventoryUrl", "value": "http://localhost:8082" },
-    { "key": "orderUrl", "value": "http://localhost:8083" },
-    { "key": "notificationUrl", "value": "http://localhost:8084" },
-    { "key": "orderId", "value": "" },
-    { "key": "productId", "value": "1" }
+    {
+      "key": "productUrl",
+      "value": "http://localhost:8081"
+    },
+    {
+      "key": "inventoryUrl",
+      "value": "http://localhost:8082"
+    },
+    {
+      "key": "orderUrl",
+      "value": "http://localhost:8083"
+    },
+    {
+      "key": "notificationUrl",
+      "value": "http://localhost:8084"
+    },
+    {
+      "key": "orderId",
+      "value": ""
+    },
+    {
+      "key": "productId",
+      "value": "1"
+    },
+    {
+      "key": "authUrl",
+      "value": "http://localhost:8085"
+    },
+    {
+      "key": "username",
+      "value": "admin"
+    },
+    {
+      "key": "email",
+      "value": "admin@example.com"
+    },
+    {
+      "key": "password",
+      "value": "Admin@12345"
+    },
+    {
+      "key": "accessToken",
+      "value": ""
+    },
+    {
+      "key": "refreshToken",
+      "value": ""
+    }
   ],
   "item": [
     {
-      "name": "Product service",
+      "name": "Auth service (JWT + OAuth2)",
+      "description": "Register, log in and refresh tokens. Login and refresh save accessToken/refreshToken to collection variables, which every other request sends as a Bearer token. Google and Slack open the browser; after sign-in the UI callback page receives the tokens.",
       "item": [
-        { "name": "List products", "request": { "method": "GET", "url": "{{productUrl}}/api/products" } },
-        { "name": "Get product", "request": { "method": "GET", "url": "{{productUrl}}/api/products/{{productId}}" } },
         {
-          "name": "Create product (publishes product.created)",
-          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.collectionVariables.set('productId', pm.response.json().id);"] } }],
+          "name": "Register (customer)",
           "request": {
             "method": "POST",
-            "header": [{ "key": "Content-Type", "value": "application/json" }],
-            "body": { "mode": "raw", "raw": "{\n  \"name\": \"Keyboard\",\n  \"description\": \"Mechanical keyboard\",\n  \"price\": 89.99,\n  \"icon\": \"⌨️\",\n  \"initialStock\": 25\n}" },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{authUrl}}/api/auth/register"
+            },
+            "description": "Creates a ROLE_CUSTOMER account and returns tokens.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"{{username}}\",\n  \"email\": \"{{email}}\",\n  \"password\": \"{{password}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "Login (saves tokens)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{authUrl}}/api/auth/login"
+            },
+            "description": "Default admin: admin / Admin@12345 (set by auth.admin.* properties).",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"{{username}}\",\n  \"password\": \"{{password}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const j = pm.response.json();",
+                  "pm.collectionVariables.set('accessToken', j.accessToken);",
+                  "pm.collectionVariables.set('refreshToken', j.refreshToken);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Refresh tokens",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{authUrl}}/api/auth/refresh"
+            },
+            "description": "Rotates the refresh token and returns a new access token.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"refreshToken\": \"{{refreshToken}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const j = pm.response.json();",
+                  "pm.collectionVariables.set('accessToken', j.accessToken);",
+                  "pm.collectionVariables.set('refreshToken', j.refreshToken);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Who am I (roles)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{authUrl}}/api/auth/me"
+            },
+            "description": "Shows username, email and roles from the token."
+          }
+        },
+        {
+          "name": "Logout (revoke refresh token)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{authUrl}}/api/auth/logout"
+            },
+            "description": "Deletes the refresh token on the server.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"refreshToken\": \"{{refreshToken}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "Google login (open in browser)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{authUrl}}/oauth2/authorization/google"
+            },
+            "description": "Browser-only: starts the Google OIDC flow. Use the browser, not Postman's send button.",
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "Slack login (open in browser)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{authUrl}}/oauth2/authorization/slack"
+            },
+            "description": "Browser-only: starts the Slack OIDC flow. Use the browser, not Postman's send button.",
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Product service",
+      "item": [
+        {
+          "name": "List products",
+          "request": {
+            "method": "GET",
+            "url": "{{productUrl}}/api/products"
+          }
+        },
+        {
+          "name": "Get product",
+          "request": {
+            "method": "GET",
+            "url": "{{productUrl}}/api/products/{{productId}}"
+          }
+        },
+        {
+          "name": "Create product (publishes product.created)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set('productId', pm.response.json().id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Keyboard\",\n  \"description\": \"Mechanical keyboard\",\n  \"price\": 89.99,\n  \"icon\": \"⌨️\",\n  \"initialStock\": 25\n}"
+            },
             "url": "{{productUrl}}/api/products"
           }
         },
@@ -32,8 +287,16 @@
           "name": "Update product",
           "request": {
             "method": "PUT",
-            "header": [{ "key": "Content-Type", "value": "application/json" }],
-            "body": { "mode": "raw", "raw": "{\n  \"name\": \"Mechanical Keyboard\",\n  \"description\": \"RGB Mechanical keyboard\",\n  \"price\": 99.99,\n  \"icon\": \"⌨️\"\n}" },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Mechanical Keyboard\",\n  \"description\": \"RGB Mechanical keyboard\",\n  \"price\": 99.99,\n  \"icon\": \"⌨️\"\n}"
+            },
             "url": "{{productUrl}}/api/products/{{productId}}"
           }
         },
@@ -49,14 +312,34 @@
     {
       "name": "Inventory service",
       "item": [
-        { "name": "List inventory", "request": { "method": "GET", "url": "{{inventoryUrl}}/api/inventory" } },
-        { "name": "Get inventory for product", "request": { "method": "GET", "url": "{{inventoryUrl}}/api/inventory/{{productId}}" } },
+        {
+          "name": "List inventory",
+          "request": {
+            "method": "GET",
+            "url": "{{inventoryUrl}}/api/inventory"
+          }
+        },
+        {
+          "name": "Get inventory for product",
+          "request": {
+            "method": "GET",
+            "url": "{{inventoryUrl}}/api/inventory/{{productId}}"
+          }
+        },
         {
           "name": "Create inventory item",
           "request": {
             "method": "POST",
-            "header": [{ "key": "Content-Type", "value": "application/json" }],
-            "body": { "mode": "raw", "raw": "{\n  \"productId\": 100,\n  \"productName\": \"Desk Lamp\",\n  \"quantity\": 30\n}" },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"productId\": 100,\n  \"productName\": \"Desk Lamp\",\n  \"quantity\": 30\n}"
+            },
             "url": "{{inventoryUrl}}/api/inventory"
           }
         },
@@ -64,8 +347,16 @@
           "name": "Update inventory",
           "request": {
             "method": "PUT",
-            "header": [{ "key": "Content-Type", "value": "application/json" }],
-            "body": { "mode": "raw", "raw": "{\n  \"quantity\": 50,\n  \"productName\": \"Desk Lamp Pro\"\n}" },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"quantity\": 50,\n  \"productName\": \"Desk Lamp Pro\"\n}"
+            },
             "url": "{{inventoryUrl}}/api/inventory/{{productId}}"
           }
         },
@@ -83,26 +374,75 @@
       "item": [
         {
           "name": "Place order (publishes order.placed)",
-          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('201 Created', () => pm.response.to.have.status(201));", "pm.collectionVariables.set('orderId', pm.response.json().id);"] } }],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('201 Created', () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set('orderId', pm.response.json().id);"
+                ]
+              }
+            }
+          ],
           "request": {
             "method": "POST",
-            "header": [{ "key": "Content-Type", "value": "application/json" }],
-            "body": { "mode": "raw", "raw": "{\n  \"customerName\": \"Sumit\",\n  \"items\": [\n    { \"productId\": 1, \"quantity\": 1 },\n    { \"productId\": 3, \"quantity\": 2 }\n  ]\n}" },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"customerName\": \"Sumit\",\n  \"items\": [\n    { \"productId\": 1, \"quantity\": 1 },\n    { \"productId\": 3, \"quantity\": 2 }\n  ]\n}"
+            },
             "url": "{{orderUrl}}/api/orders"
           }
         },
         {
           "name": "Place order - insufficient stock (becomes REJECTED)",
-          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.collectionVariables.set('orderId', pm.response.json().id);"] } }],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set('orderId', pm.response.json().id);"
+                ]
+              }
+            }
+          ],
           "request": {
             "method": "POST",
-            "header": [{ "key": "Content-Type", "value": "application/json" }],
-            "body": { "mode": "raw", "raw": "{\n  \"customerName\": \"Sumit\",\n  \"items\": [ { \"productId\": 5, \"quantity\": 9999 } ]\n}" },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"customerName\": \"Sumit\",\n  \"items\": [ { \"productId\": 5, \"quantity\": 9999 } ]\n}"
+            },
             "url": "{{orderUrl}}/api/orders"
           }
         },
-        { "name": "List orders", "request": { "method": "GET", "url": "{{orderUrl}}/api/orders" } },
-        { "name": "Get order (status becomes CONFIRMED/REJECTED)", "request": { "method": "GET", "url": "{{orderUrl}}/api/orders/{{orderId}}" } },
+        {
+          "name": "List orders",
+          "request": {
+            "method": "GET",
+            "url": "{{orderUrl}}/api/orders"
+          }
+        },
+        {
+          "name": "Get order (status becomes CONFIRMED/REJECTED)",
+          "request": {
+            "method": "GET",
+            "url": "{{orderUrl}}/api/orders/{{orderId}}"
+          }
+        },
         {
           "name": "Cancel order (publishes order.cancelled)",
           "request": {
@@ -128,8 +468,16 @@
           "name": "Update customer profile",
           "request": {
             "method": "PUT",
-            "header": [{ "key": "Content-Type", "value": "application/json" }],
-            "body": { "mode": "raw", "raw": "{\n  \"email\": \"sumit@example.com\",\n  \"mobile\": \"+91 9876543210\",\n  \"address\": \"42 Tech Innovation Street, Pune, MH, India\",\n  \"profilePicture\": \"\"\n}" },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"sumit@example.com\",\n  \"mobile\": \"+91 9876543210\",\n  \"address\": \"42 Tech Innovation Street, Pune, MH, India\",\n  \"profilePicture\": \"\"\n}"
+            },
             "url": "{{orderUrl}}/api/orders/profile/Sumit"
           }
         }
@@ -138,12 +486,52 @@
     {
       "name": "Notification service",
       "item": [
-        { "name": "List notifications", "request": { "method": "GET", "url": "{{notificationUrl}}/api/notifications" } },
-        { "name": "Unread count", "request": { "method": "GET", "url": "{{notificationUrl}}/api/notifications/unread-count" } },
-        { "name": "Mark all read", "request": { "method": "PUT", "url": "{{notificationUrl}}/api/notifications/read-all" } },
-        { "name": "Dismiss notification", "request": { "method": "DELETE", "url": "{{notificationUrl}}/api/notifications/1" } },
-        { "name": "Delete all notifications", "request": { "method": "DELETE", "url": "{{notificationUrl}}/api/notifications" } }
+        {
+          "name": "List notifications",
+          "request": {
+            "method": "GET",
+            "url": "{{notificationUrl}}/api/notifications"
+          }
+        },
+        {
+          "name": "Unread count",
+          "request": {
+            "method": "GET",
+            "url": "{{notificationUrl}}/api/notifications/unread-count"
+          }
+        },
+        {
+          "name": "Mark all read",
+          "request": {
+            "method": "PUT",
+            "url": "{{notificationUrl}}/api/notifications/read-all"
+          }
+        },
+        {
+          "name": "Dismiss notification",
+          "request": {
+            "method": "DELETE",
+            "url": "{{notificationUrl}}/api/notifications/1"
+          }
+        },
+        {
+          "name": "Delete all notifications",
+          "request": {
+            "method": "DELETE",
+            "url": "{{notificationUrl}}/api/notifications"
+          }
+        }
       ]
     }
-  ]
+  ],
+  "auth": {
+    "type": "bearer",
+    "bearer": [
+      {
+        "key": "token",
+        "value": "{{accessToken}}",
+        "type": "string"
+      }
+    ]
+  }
 }

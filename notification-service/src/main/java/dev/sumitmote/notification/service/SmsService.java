@@ -20,21 +20,26 @@ public class SmsService {
     }
 
     public boolean sendSms(String mobile, String textMessage) {
+        // Send SMS if mobile is valid, otherwise skip gracefully
         if (mobile == null || mobile.isBlank()) {
+            log.debug("Mobile number is empty, skipping send");
             return false;
         }
 
         log.info("""
-                
+
                 ====================== [SMS DISPATCHED (FREE / OPEN SOURCE)] ======================
                 To:      {}
                 Message: {}
                 ===================================================================================
                 """, mobile, textMessage);
 
-        // Attempt non-blocking dispatch via free Textbelt public endpoint (1 free text/day/IP)
+        // Dispatch asynchronously via free SMS provider (1 free/day/IP limit)
         CompletableFuture.runAsync(() -> {
             try {
+                if (textMessage == null) {
+                    textMessage = "(No Message)";
+                }
                 restClient.post()
                         .uri("https://textbelt.com/text")
                         .contentType(MediaType.APPLICATION_JSON)

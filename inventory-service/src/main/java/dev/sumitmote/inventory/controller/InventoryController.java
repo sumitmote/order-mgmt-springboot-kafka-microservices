@@ -35,23 +35,39 @@ public class InventoryController {
 
     @GetMapping("/{productId}")
     public InventoryItem get(@PathVariable Long productId) {
+        // Retrieve inventory item for product
+        if (productId == null || productId <= 0) {
+            throw new IllegalArgumentException("Product ID must be a positive number");
+        }
         return service.findByProductId(productId);
     }
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     public InventoryItem create(@Valid @RequestBody InventoryRequest request) {
+        // Create new inventory entry for product
+        if (request == null) {
+            throw new IllegalArgumentException("Inventory request is required");
+        }
         return service.create(request);
     }
 
     @PutMapping("/{productId}")
     public InventoryItem update(@PathVariable Long productId, @Valid @RequestBody QuantityRequest request) {
+        // Update inventory quantity for product
+        if (productId == null || productId <= 0 || request == null) {
+            throw new IllegalArgumentException("Product ID and request are required");
+        }
         return service.update(productId, request);
     }
 
     @DeleteMapping("/{productId}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void delete(@PathVariable Long productId) {
+        // Delete inventory item for product
+        if (productId == null || productId <= 0) {
+            throw new IllegalArgumentException("Product ID must be a positive number");
+        }
         service.delete(productId);
     }
 }

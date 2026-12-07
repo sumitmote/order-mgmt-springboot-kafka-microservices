@@ -18,6 +18,9 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.server.ResponseStatusException;
@@ -34,13 +37,20 @@ class OrderControllerTest {
     private final ObjectMapper objectMapper = new ObjectMapper();
     private StubOrderService service;
 
+    /** The controller now requires an authenticated caller; standalone MockMvc has no
+     *  security filter chain, so each request supplies this principal directly. */
+    private static Authentication customer(String name) {
+        return new UsernamePasswordAuthenticationToken(
+                name, null, List.of(new SimpleGrantedAuthority("ROLE_CUSTOMER")));
+    }
+
     static class StubOrderService extends OrderService {
         private final Map<String, CustomerOrder> orders = new HashMap<>();
         private final Map<String, CustomerWallet> wallets = new HashMap<>();
         private final Map<String, UserProfile> profiles = new HashMap<>();
 
         StubOrderService() {
-            super(null, null, null, null, null);
+            super(null, null, null, null, null, null);
         }
 
         @Override
@@ -113,7 +123,7 @@ class OrderControllerTest {
 
     @Test
     void getWalletReturnsDefaultBalance() throws Exception {
-        mockMvc.perform(get("/api/orders/wallet/Sumit"))
+        mockMvc.perform(get("/api/orders/wallet/Sumit").principal(customer("Sumit")))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.customerName").value("Sumit"))
                 .andExpect(jsonPath("$.balance").value(2000.00));
@@ -123,14 +133,14 @@ class OrderControllerTest {
     void placeOrderDeductsWallet() throws Exception {
         OrderRequest request = new OrderRequest("Sumit", List.of(new OrderRequest.Item(1L, 1)));
 
-        mockMvc.perform(post("/api/orders")
+        mockMvc.perform(post("/api/orders").principal(customer("Sumit"))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(request)))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.id").value("ORD-12345678"))
                 .andExpect(jsonPath("$.status").value("PLACED"));
 
-        mockMvc.perform(get("/api/orders/wallet/Sumit"))
+        mockMvc.perform(get("/api/orders/wallet/Sumit").principal(customer("Sumit")))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.balance").value(1900.00));
     }
@@ -140,12 +150,12 @@ class OrderControllerTest {
         OrderRequest request = new OrderRequest("Sumit", List.of(new OrderRequest.Item(1L, 1)));
         service.place(request);
 
-        mockMvc.perform(post("/api/orders/ORD-12345678/cancel"))
+        mockMvc.perform(post("/api/orders/ORD-12345678/cancel").principal(customer("Sumit")))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("CANCELLED"));
 
         // Refunded back to 2000.00
-        mockMvc.perform(get("/api/orders/wallet/Sumit"))
+        mockMvc.perform(get("/api/orders/wallet/Sumit").principal(customer("Sumit")))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.balance").value(2000.00));
     }
@@ -156,7 +166,7 @@ class OrderControllerTest {
         service.place(request);
         service.cancel("ORD-12345678");
 
-        mockMvc.perform(post("/api/orders/ORD-12345678/cancel"))
+        mockMvc.perform(post("/api/orders/ORD-12345678/cancel").principal(customer("Sumit")))
                 .andExpect(status().isBadRequest());
     }
 
@@ -165,14 +175,14 @@ class OrderControllerTest {
         OrderRequest request = new OrderRequest("Sumit", List.of(new OrderRequest.Item(1L, 1)));
         service.place(request);
 
-        mockMvc.perform(get("/api/orders"))
+        mockMvc.perform(get("/api/orders").principal(customer("Sumit")))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].id").value("ORD-12345678"));
     }
 
     @Test
     void getProfileReturnsDefaultProfile() throws Exception {
-        mockMvc.perform(get("/api/orders/profile/Sumit"))
+        mockMvc.perform(get("/api/orders/profile/Sumit").principal(customer("Sumit")))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.customerName").value("Sumit"))
                 .andExpect(jsonPath("$.email").value("sumit@example.com"))
@@ -183,7 +193,7 @@ class OrderControllerTest {
     void updateProfileModifiesFields() throws Exception {
         UserProfileRequest request = new UserProfileRequest("newsumit@example.com", "+91 9999988888", "100 New St, Mumbai", "data:image/png;base64,abc");
 
-        mockMvc.perform(put("/api/orders/profile/Sumit")
+        mockMvc.perform(put("/api/orders/profile/Sumit").principal(customer("Sumit"))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(request)))
                 .andExpect(status().isOk())

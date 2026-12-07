@@ -34,23 +34,39 @@ public class ProductController {
 
     @GetMapping("/{id}")
     public Product get(@PathVariable Long id) {
+        // Retrieve product by ID
+        if (id == null || id <= 0) {
+            throw new IllegalArgumentException("Product ID must be a positive number");
+        }
         return service.findById(id);
     }
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     public Product create(@Valid @RequestBody ProductRequest request) {
+        // Create new product and publish creation event
+        if (request == null) {
+            throw new IllegalArgumentException("Product request is required");
+        }
         return service.create(request);
     }
 
     @PutMapping("/{id}")
     public Product update(@PathVariable Long id, @Valid @RequestBody ProductRequest request) {
+        // Update existing product with validation
+        if (id == null || id <= 0 || request == null) {
+            throw new IllegalArgumentException("Product ID and request are required");
+        }
         return service.update(id, request);
     }
 
     @DeleteMapping("/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void delete(@PathVariable Long id) {
+        // Delete product from repository
+        if (id == null || id <= 0) {
+            throw new IllegalArgumentException("Product ID must be a positive number");
+        }
         service.delete(id);
     }
 }
