@@ -39,41 +39,6 @@ services:
       KAFKA_NUM_PARTITIONS: 3
       CLUSTER_ID: MkU3OEVBNTcwNTJENDM2Qk
 
-  auth-service:
-    build:
-      context: .
-      dockerfile: auth-service/Dockerfile
-    image: ${DOCKER_REGISTRY:-sumitmote}/auth-service:${IMAGE_TAG:-latest}
-    restart: unless-stopped
-    ports:
-      - "8085:8085"
-    environment:
-      SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/auth_db?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
-      SPRING_DATASOURCE_USERNAME: kafkaapp
-      SPRING_DATASOURCE_PASSWORD: kafkaapp
-      SPRING_DATASOURCE_DRIVER_CLASS_NAME: com.mysql.cj.jdbc.Driver
-      SPRING_JPA_HIBERNATE_DDL_AUTO: update
-      EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://eureka-server:8761/eureka
-      # RSA signing key pair persists in the auth-keys volume below; do not wipe it
-      # without expecting every previously issued token to become invalid.
-      JWT_KEY_DIR: /app/keys
-      UI_CALLBACK_URL: http://localhost:4200/oauth2/callback
-      # Override the default admin by setting these here:
-      # ADMIN_USERNAME: admin
-      # ADMIN_PASSWORD: change-me
-      # ADMIN_EMAIL: admin@example.com
-      # Optional: fill in via the top-level .env to enable Google/Slack sign-in.
-      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-replace-me}
-      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-replace-me}
-      SLACK_CLIENT_ID: ${SLACK_CLIENT_ID:-replace-me}
-      SLACK_CLIENT_SECRET: ${SLACK_CLIENT_SECRET:-replace-me}
-      SERVER_FORWARD_HEADERS_STRATEGY: framework
-    volumes:
-      - auth-keys:/app/keys
-    depends_on:
-      mysql:
-        condition: service_healthy
-
   product-service:
     build:
       context: .
@@ -89,13 +54,10 @@ services:
       SPRING_DATASOURCE_DRIVER_CLASS_NAME: com.mysql.cj.jdbc.Driver
       SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka:9092
       SPRING_JPA_HIBERNATE_DDL_AUTO: update
-      AUTH_JWKS_URI: http://auth-service:8085/.well-known/jwks.json
       EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://eureka-server:8761/eureka
     depends_on:
       mysql:
         condition: service_healthy
-      auth-service:
-        condition: service_started
       kafka:
         condition: service_started
 
@@ -114,13 +76,10 @@ services:
       SPRING_DATASOURCE_DRIVER_CLASS_NAME: com.mysql.cj.jdbc.Driver
       SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka:9092
       SPRING_JPA_HIBERNATE_DDL_AUTO: update
-      AUTH_JWKS_URI: http://auth-service:8085/.well-known/jwks.json
       EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://eureka-server:8761/eureka
     depends_on:
       mysql:
         condition: service_healthy
-      auth-service:
-        condition: service_started
       kafka:
         condition: service_started
 
@@ -140,13 +99,10 @@ services:
       SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka:9092
       SPRING_JPA_HIBERNATE_DDL_AUTO: update
       PRODUCT_SERVICE_URL: http://product-service
-      AUTH_JWKS_URI: http://auth-service:8085/.well-known/jwks.json
       EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://eureka-server:8761/eureka
     depends_on:
       mysql:
         condition: service_healthy
-      auth-service:
-        condition: service_started
       kafka:
         condition: service_started
       product-service:
@@ -168,13 +124,10 @@ services:
       SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka:9092
       SPRING_JPA_HIBERNATE_DDL_AUTO: update
       ORDER_SERVICE_URL: http://order-service
-      AUTH_JWKS_URI: http://auth-service:8085/.well-known/jwks.json
       EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://eureka-server:8761/eureka
     depends_on:
       mysql:
         condition: service_healthy
-      auth-service:
-        condition: service_started
       kafka:
         condition: service_started
 
@@ -198,11 +151,9 @@ services:
     ports:
       - "9090:9090"
     environment:
-      AUTH_JWKS_URI: http://auth-service:8085/.well-known/jwks.json
       EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://eureka-server:8761/eureka
     depends_on:
       - eureka-server
-      - auth-service
 
   kafka-shop-ui:
     build:
@@ -218,4 +169,3 @@ services:
 
 volumes:
   mysql-data:
-  auth-keys:
