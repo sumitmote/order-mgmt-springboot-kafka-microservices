@@ -43,7 +43,7 @@ services:
     build:
       context: .
       dockerfile: product-service/Dockerfile
-    image: ${DOCKER_REGISTRY:-sumitmote}/product-service:${IMAGE_TAG:-latest}
+    image: ${DOCKER_REGISTRY:-sumitmote}/kafka-shop-product-catalog:${IMAGE_TAG:-latest}
     restart: unless-stopped
     ports:
       - "8081:8081"
@@ -65,7 +65,7 @@ services:
     build:
       context: .
       dockerfile: inventory-service/Dockerfile
-    image: ${DOCKER_REGISTRY:-sumitmote}/inventory-service:${IMAGE_TAG:-latest}
+    image: ${DOCKER_REGISTRY:-sumitmote}/kafka-shop-stock-manager:${IMAGE_TAG:-latest}
     restart: unless-stopped
     ports:
       - "8082:8082"
@@ -87,7 +87,7 @@ services:
     build:
       context: .
       dockerfile: order-service/Dockerfile
-    image: ${DOCKER_REGISTRY:-sumitmote}/order-service:${IMAGE_TAG:-latest}
+    image: ${DOCKER_REGISTRY:-sumitmote}/kafka-shop-order-manager:${IMAGE_TAG:-latest}
     restart: unless-stopped
     ports:
       - "8083:8083"
@@ -112,7 +112,7 @@ services:
     build:
       context: .
       dockerfile: notification-service/Dockerfile
-    image: ${DOCKER_REGISTRY:-sumitmote}/notification-service:${IMAGE_TAG:-latest}
+    image: ${DOCKER_REGISTRY:-sumitmote}/kafka-shop-notification-hub:${IMAGE_TAG:-latest}
     restart: unless-stopped
     ports:
       - "8084:8084"
@@ -135,7 +135,7 @@ services:
     build:
       context: .
       dockerfile: eureka-server/Dockerfile
-    image: ${DOCKER_REGISTRY:-sumitmote}/eureka-server:${IMAGE_TAG:-latest}
+    image: ${DOCKER_REGISTRY:-sumitmote}/kafka-shop-service-registry:${IMAGE_TAG:-latest}
     container_name: kafka-shop-eureka
     restart: unless-stopped
     ports:
@@ -145,7 +145,7 @@ services:
     build:
       context: .
       dockerfile: api-gateway/Dockerfile
-    image: ${DOCKER_REGISTRY:-sumitmote}/api-gateway:${IMAGE_TAG:-latest}
+    image: ${DOCKER_REGISTRY:-sumitmote}/kafka-shop-api-gateway:${IMAGE_TAG:-latest}
     container_name: kafka-shop-gateway
     restart: unless-stopped
     ports:
@@ -159,7 +159,7 @@ services:
     build:
       context: ./kafka-shop-ui
       dockerfile: Dockerfile
-    image: ${DOCKER_REGISTRY:-sumitmote}/kafka-shop-ui:${IMAGE_TAG:-latest}
+    image: ${DOCKER_REGISTRY:-sumitmote}/kafka-shop-web-ui:${IMAGE_TAG:-latest}
     container_name: kafka-shop-ui
     restart: unless-stopped
     ports:
