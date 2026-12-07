@@ -40,7 +40,6 @@ public class RefreshToken {
         this.expiresAt = expiresAt;
     }
 
-    public String getTokenHash() { return tokenHash; }
     public AppUser getUser() { return user; }
     public Instant getExpiresAt() { return expiresAt; }
 }

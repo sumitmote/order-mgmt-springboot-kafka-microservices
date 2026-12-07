@@ -43,13 +43,6 @@ public class InventoryService {
     }
 
     @Transactional
-    public InventoryItem setQuantity(Long productId, int quantity) {
-        InventoryItem item = findByProductId(productId);
-        item.setQuantity(quantity);
-        return item;
-    }
-
-    @Transactional
     public InventoryItem create(InventoryRequest request) {
         if (inventoryRepository.existsById(request.productId())) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Inventory for product " + request.productId() + " already exists");

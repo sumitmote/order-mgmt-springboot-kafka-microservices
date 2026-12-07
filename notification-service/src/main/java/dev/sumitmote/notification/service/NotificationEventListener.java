@@ -27,7 +27,6 @@ public class NotificationEventListener {
     private final EmailService emailService;
     private final SmsService smsService;
     private final RestClient restClient;
-    private final String orderServiceUrl;
     private final Map<String, String> orderToCustomer = new ConcurrentHashMap<>();
 
     public NotificationEventListener(NotificationRepository repository,
@@ -38,7 +37,6 @@ public class NotificationEventListener {
         this.repository = repository;
         this.emailService = emailService;
         this.smsService = smsService;
-        this.orderServiceUrl = orderServiceUrl;
         this.restClient = restClientBuilder.baseUrl(orderServiceUrl).build();
     }
 

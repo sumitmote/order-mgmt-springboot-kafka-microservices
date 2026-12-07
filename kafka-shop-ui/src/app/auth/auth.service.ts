@@ -38,7 +38,6 @@ export class AuthService {
   private refreshInFlight: Observable<TokenResponse> | null = null;
 
   private readonly session = signal<SessionUser | null>(readSession());
-  readonly user = this.session.asReadonly();
   readonly isLoggedIn = computed(() => this.session() !== null);
   readonly username = computed(() => this.session()?.username ?? '');
   readonly isAdmin = computed(() => this.session()?.roles.includes('ROLE_ADMIN') ?? false);

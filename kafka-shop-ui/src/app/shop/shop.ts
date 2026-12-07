@@ -100,12 +100,6 @@ export class Shop implements OnInit, OnDestroy {
     clearInterval(this.timer);
   }
 
-  protected updateCustomerName(name: string): void {
-    this.customerName.set(name);
-    this.fetchWallet();
-    this.fetchProfile();
-  }
-
   private fetchProfile(): void {
     const name = this.customerName().trim();
     if (!name) return;

@@ -21,9 +21,7 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.security.oauth2.jwt.JwtEncoder;
 import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
-import com.nimbusds.jose.crypto.RSASSASigner;
-import com.nimbusds.jose.jwk.source.JWKSource;
-import com.nimbusds.jose.proc.SecurityContext;
+import org.springframework.security.oauth2.jwt.NimbusJwtEncoder;
 
 /**
  * Loads the RSA key pair used to sign access tokens. If no key files exist yet,
@@ -62,10 +60,8 @@ public class JwtKeyConfig {
     }
 
     @Bean
-    public JwtEncoder jwtEncoder(RSAKey rsaKey) {
-        // Use Spring Security's default JWT encoder with Nimbus backend
-        JWKSource<SecurityContext> jwkSource = new ImmutableJWKSet<>(new JWKSet(rsaKey));
-        return new org.springframework.security.oauth2.jwt.NimbusJwtEncoder(jwkSource);
+    public JwtEncoder jwtEncoder(JWKSource<SecurityContext> jwkSource) {
+        return new NimbusJwtEncoder(jwkSource);
     }
 
     @Bean
