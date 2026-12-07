@@ -21,6 +21,11 @@ public class InventoryResultListener {
 
     @KafkaListener(topics = AppConfig.INVENTORY_RESULT_TOPIC)
     public void onInventoryResult(@Payload InventoryResultEvent result) {
+        // Apply inventory result to update order status (confirmed or rejected)
+        if (result == null) {
+            log.warn("Received null inventory result event");
+            return;
+        }
         log.info("Received inventory.result: {}", result);
         orderService.applyInventoryResult(result);
     }

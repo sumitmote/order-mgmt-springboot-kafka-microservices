@@ -26,28 +26,39 @@ public class NotificationController {
 
     @GetMapping
     public List<Notification> list() {
-        return repository.findTop50ByOrderByIdDesc();
+        // Retrieve last 50 notifications in descending order
+        List<Notification> notifications = repository.findTop50ByOrderByIdDesc();
+        return notifications != null ? notifications : List.of();
     }
 
     @GetMapping("/unread-count")
     public Map<String, Long> unreadCount() {
-        return Map.of("count", repository.countByReadFalse());
+        // Count total unread notifications
+        long count = repository.countByReadFalse();
+        return Map.of("count", count >= 0 ? count : 0);
     }
 
     @PutMapping("/read-all")
     public Map<String, Integer> readAll() {
-        return Map.of("updated", repository.markAllRead());
+        // Mark all notifications as read and return updated count
+        int updated = repository.markAllRead();
+        return Map.of("updated", updated >= 0 ? updated : 0);
     }
 
     @DeleteMapping("/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void delete(@PathVariable Long id) {
+        // Delete specific notification by ID
+        if (id == null || id <= 0) {
+            throw new IllegalArgumentException("Notification ID must be a positive number");
+        }
         repository.deleteById(id);
     }
 
     @DeleteMapping
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void deleteAll() {
+        // Delete all notifications permanently
         repository.deleteAll();
     }
 }

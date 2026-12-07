@@ -29,12 +29,22 @@ public class InventoryEventListener {
 
     @KafkaListener(topics = KafkaConfig.PRODUCT_CREATED_TOPIC)
     public void onProductCreated(@Payload ProductCreatedEvent event) {
+        // Create inventory entry when new product is created
+        if (event == null) {
+            log.warn("Received null product created event");
+            return;
+        }
         log.info("Received product.created: {}", event);
         inventoryService.createFor(event);
     }
 
     @KafkaListener(topics = KafkaConfig.ORDER_PLACED_TOPIC)
     public void onOrderPlaced(@Payload OrderPlacedEvent order) throws Exception {
+        // Reserve stock for order and publish inventory result
+        if (order == null) {
+            log.warn("Received null order placed event");
+            return;
+        }
         log.info("Received order.placed: {}", order);
         InventoryResultEvent result = inventoryService.reserve(order);
         if (result != null) {
@@ -45,6 +55,11 @@ public class InventoryEventListener {
 
     @KafkaListener(topics = KafkaConfig.ORDER_CANCELLED_TOPIC)
     public void onOrderCancelled(@Payload OrderCancelledEvent event) {
+        // Revert reserved stock back to inventory for cancelled orders
+        if (event == null) {
+            log.warn("Received null order cancelled event");
+            return;
+        }
         log.info("Received order.cancelled: {}", event);
         inventoryService.releaseStock(event);
     }

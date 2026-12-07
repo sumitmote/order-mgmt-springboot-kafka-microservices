@@ -81,7 +81,11 @@ public class OrderService {
 
     @Transactional
     public UserProfile updateProfile(String customerName, UserProfileRequest request) {
+        // Retrieve existing profile or create default one for customer
         UserProfile profile = getProfile(customerName);
+        if (request == null) {
+            return profile;
+        }
         if (request.email() != null) {
             profile.setEmail(request.email());
         }
@@ -99,21 +103,29 @@ public class OrderService {
 
     @Transactional
     public CustomerOrder place(OrderRequest request) {
+        // Validate request and collect all items for the order
+        if (request == null || request.items() == null || request.items().isEmpty()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Order must contain at least one item");
+        }
         List<OrderLine> lines = new ArrayList<>();
         BigDecimal total = BigDecimal.ZERO;
         for (OrderRequest.Item item : request.items()) {
             ProductResponse product = fetchProduct(item.productId());
+            if (product == null) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Product " + item.productId() + " not found");
+            }
             lines.add(new OrderLine(product.id(), product.name(), product.price(), item.quantity()));
             total = total.add(product.price().multiply(BigDecimal.valueOf(item.quantity())));
         }
 
+        // Retrieve or create wallet and check sufficient balance
         CustomerWallet wallet = getOrCreateWallet(request.customerName());
-        if (wallet.getBalance().compareTo(total) < 0) {
+        if (wallet == null || wallet.getBalance().compareTo(total) < 0) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
-                    "Insufficient wallet balance. Available: $" + wallet.getBalance() + ", Required: $" + total);
+                    "Insufficient wallet balance. Available: $" + (wallet != null ? wallet.getBalance() : "0") + ", Required: $" + total);
         }
 
-        // Deduct from wallet
+        // Deduct amount from customer wallet
         wallet.setBalance(wallet.getBalance().subtract(total));
         walletRepository.save(wallet);
 
@@ -142,7 +154,14 @@ public class OrderService {
 
     @Transactional
     public CustomerOrder cancel(String orderId) {
+        // Validate order exists and can be cancelled
+        if (orderId == null || orderId.isBlank()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Order ID cannot be empty");
+        }
         CustomerOrder order = findById(orderId);
+        if (order == null) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Order not found");
+        }
         if (CustomerOrder.CANCELLED.equals(order.getStatus())) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Order " + orderId + " is already cancelled");
         }
@@ -153,9 +172,11 @@ public class OrderService {
         order.updateStatus(CustomerOrder.CANCELLED, "Cancelled by user");
         repository.save(order);
 
-        // Refund wallet
+        // Refund amount back to customer wallet
         CustomerWallet wallet = getOrCreateWallet(order.getCustomerName());
-        wallet.setBalance(wallet.getBalance().add(order.getTotalAmount()));
+        if (wallet != null) {
+            wallet.setBalance(wallet.getBalance().add(order.getTotalAmount()));
+        }
         walletRepository.save(wallet);
         log.info("Refunded ${} to wallet for customer {}. New balance: ${}",
                 order.getTotalAmount(), order.getCustomerName(), wallet.getBalance());
@@ -178,15 +199,22 @@ public class OrderService {
 
     @Transactional
     public void applyInventoryResult(InventoryResultEvent result) {
+        // Handle inventory result and update order status
+        if (result == null) {
+            log.warn("Received null inventory result event");
+            return;
+        }
         repository.findById(result.orderId()).ifPresentOrElse(order -> {
             if (InventoryResultEvent.RESERVED_STATUS.equals(result.status())) {
                 order.updateStatus(CustomerOrder.CONFIRMED, null);
             } else {
                 order.updateStatus(CustomerOrder.REJECTED, result.reason());
-                // Refund wallet since order failed/rejected at inventory
+                // Refund full amount to customer wallet when inventory reservation fails
                 CustomerWallet wallet = getOrCreateWallet(order.getCustomerName());
-                wallet.setBalance(wallet.getBalance().add(order.getTotalAmount()));
-                walletRepository.save(wallet);
+                if (wallet != null) {
+                    wallet.setBalance(wallet.getBalance().add(order.getTotalAmount()));
+                    walletRepository.save(wallet);
+                }
                 log.info("Refunded ${} to wallet for customer {} due to inventory rejection",
                         order.getTotalAmount(), order.getCustomerName());
             }

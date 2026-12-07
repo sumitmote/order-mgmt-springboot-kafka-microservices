@@ -19,12 +19,14 @@ public class EmailService {
     }
 
     public boolean sendEmail(String toEmail, String subject, String body) {
+        // Send email if address is valid, otherwise skip gracefully
         if (toEmail == null || toEmail.isBlank()) {
+            log.debug("Email address is empty, skipping send");
             return false;
         }
 
         log.info("""
-                
+
                 ===================== [EMAIL DISPATCHED (FREE / OPEN SOURCE)] =====================
                 To:      {}
                 Subject: {}
@@ -33,9 +35,16 @@ public class EmailService {
                 ===================================================================================
                 """, toEmail, subject, body);
 
+        // Attempt SMTP send if JavaMailSender is available
         JavaMailSender sender = mailSenderProvider.getIfAvailable();
         if (sender != null) {
             try {
+                if (subject == null) {
+                    subject = "(No Subject)";
+                }
+                if (body == null) {
+                    body = "(No Body)";
+                }
                 SimpleMailMessage message = new SimpleMailMessage();
                 message.setFrom("no-reply@kafkaproject.local");
                 message.setTo(toEmail);

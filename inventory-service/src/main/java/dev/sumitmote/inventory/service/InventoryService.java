@@ -44,6 +44,10 @@ public class InventoryService {
 
     @Transactional
     public InventoryItem create(InventoryRequest request) {
+        // Create new inventory item with validation for duplicate products
+        if (request == null || request.productId() == null) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Product ID is required");
+        }
         if (inventoryRepository.existsById(request.productId())) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Inventory for product " + request.productId() + " already exists");
         }
@@ -55,12 +59,18 @@ public class InventoryService {
 
     @Transactional
     public InventoryItem update(Long productId, QuantityRequest request) {
-        InventoryItem item = findByProductId(productId);
-        if (request.quantity() != null) {
-            item.setQuantity(request.quantity());
+        // Update inventory quantity and product name fields if provided
+        if (productId == null) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Product ID is required");
         }
-        if (request.productName() != null && !request.productName().isBlank()) {
-            item.setProductName(request.productName());
+        InventoryItem item = findByProductId(productId);
+        if (request != null) {
+            if (request.quantity() != null) {
+                item.setQuantity(request.quantity());
+            }
+            if (request.productName() != null && !request.productName().isBlank()) {
+                item.setProductName(request.productName());
+            }
         }
         return inventoryRepository.save(item);
     }
@@ -88,12 +98,22 @@ public class InventoryService {
      */
     @Transactional
     public InventoryResultEvent reserve(OrderPlacedEvent order) {
+        // Validate order and check for idempotency
+        if (order == null) {
+            log.warn("Received null order for inventory reservation");
+            return new InventoryResultEvent("", InventoryResultEvent.REJECTED, "Invalid order", List.of());
+        }
         if (processedOrderRepository.existsById(order.orderId())) {
             log.info("Order {} already processed, skipping", order.orderId());
             return null;
         }
         processedOrderRepository.save(new ProcessedOrder(order.orderId()));
 
+        // Check all items have sufficient stock before deducting
+        if (order.items() == null || order.items().isEmpty()) {
+            log.warn("Order {} has no items", order.orderId());
+            return new InventoryResultEvent(order.orderId(), InventoryResultEvent.REJECTED, "Order has no items", List.of());
+        }
         for (OrderPlacedEvent.Line line : order.items()) {
             InventoryItem item = inventoryRepository.findById(line.productId()).orElse(null);
             if (item == null || item.getQuantity() < line.quantity()) {
@@ -119,10 +139,20 @@ public class InventoryService {
      */
     @Transactional
     public void releaseStock(OrderCancelledEvent event) {
+        // Restore inventory quantities for cancelled order items
+        if (event == null) {
+            log.warn("Received null order cancelled event");
+            return;
+        }
         if (event.items() == null) {
+            log.info("No items to release for order {}", event.orderId());
             return;
         }
         for (OrderCancelledEvent.Line line : event.items()) {
+            if (line == null) {
+                log.warn("Skipping null line item");
+                continue;
+            }
             inventoryRepository.findById(line.productId()).ifPresentOrElse(item -> {
                 item.setQuantity(item.getQuantity() + line.quantity());
                 inventoryRepository.save(item);

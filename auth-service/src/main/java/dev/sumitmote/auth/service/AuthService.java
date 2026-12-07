@@ -39,6 +39,10 @@ public class AuthService {
     /** Self-registration always creates a customer. Admins are created by the seeder only. */
     @Transactional
     public TokenResponse register(RegisterRequest request) {
+        // Validate registration request and check for duplicate users
+        if (request == null || request.username() == null || request.email() == null || request.password() == null) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Username, email, and password are required");
+        }
         if (users.existsByUsername(request.username()) || users.existsByEmail(request.email())) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Username or email already in use");
         }
@@ -53,6 +57,10 @@ public class AuthService {
 
     @Transactional
     public TokenResponse login(LoginRequest request) {
+        // Validate login credentials against stored password hash
+        if (request == null || request.username() == null || request.password() == null) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Username and password are required");
+        }
         AppUser user = users.findByUsername(request.username())
                 .filter(u -> u.getPasswordHash() != null)
                 .filter(u -> passwordEncoder.matches(request.password(), u.getPasswordHash()))
@@ -63,12 +71,17 @@ public class AuthService {
     /** Rotates the refresh token: the presented one is deleted and a new pair is returned. */
     @Transactional
     public TokenResponse refresh(String refreshToken) {
+        // Validate token hash and check expiration before issuing new pair
+        if (refreshToken == null || refreshToken.isBlank()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Refresh token is required");
+        }
         RefreshToken stored = refreshTokens.findByTokenHash(TokenService.sha256(refreshToken))
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Invalid refresh token"));
-        refreshTokens.delete(stored);
-        if (stored.getExpiresAt().isBefore(Instant.now())) {
+        if (stored.getExpiresAt() != null && stored.getExpiresAt().isBefore(Instant.now())) {
+            refreshTokens.delete(stored);
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Refresh token expired");
         }
+        refreshTokens.delete(stored);
         return tokenService.issue(stored.getUser());
     }
 
@@ -83,6 +96,10 @@ public class AuthService {
      */
     @Transactional
     public AppUser findOrCreateOAuthUser(String provider, String email) {
+        // Link or create OAuth user using verified email address
+        if (provider == null || provider.isBlank() || email == null || email.isBlank()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Provider and email are required");
+        }
         return users.findByEmail(email).orElseGet(() -> {
             String base = email.substring(0, email.indexOf('@')).replaceAll("[^A-Za-z0-9_.-]", "");
             String username = base.isBlank() ? "user" : base;
@@ -100,12 +117,18 @@ public class AuthService {
 
     @Transactional
     public AppUser updateUser(Long userId, AdminUserRequest request) {
+        // Update user details with conflict check for duplicate email
+        if (userId == null || request == null) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "User ID and request are required");
+        }
         AppUser user = users.findById(userId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "User not found"));
-        if (!request.email().equals(user.getEmail()) && users.existsByEmail(request.email())) {
+        if (request.email() != null && !request.email().equals(user.getEmail()) && users.existsByEmail(request.email())) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Email already in use");
         }
-        user.setEmail(request.email());
+        if (request.email() != null) {
+            user.setEmail(request.email());
+        }
         if (request.password() != null && !request.password().isBlank()) {
             user.setPasswordHash(passwordEncoder.encode(request.password()));
         }
@@ -114,6 +137,10 @@ public class AuthService {
 
     @Transactional
     public void deleteUser(Long userId) {
+        // Delete user and clean up all associated refresh tokens
+        if (userId == null) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "User ID is required");
+        }
         AppUser user = users.findById(userId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "User not found"));
         refreshTokens.deleteByUser(user);

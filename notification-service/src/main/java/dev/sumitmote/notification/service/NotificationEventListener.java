@@ -42,9 +42,15 @@ public class NotificationEventListener {
 
     @KafkaListener(topics = "order.placed")
     public void onOrderPlaced(@Payload OrderPlacedEvent event) {
+comm        // Send notification when order is placed and store for future reference
+        if (event == null) {
+            log.warn("Received null order placed event");
+            return;
+        }
         log.info("Received order.placed: {}", event);
         orderToCustomer.put(event.orderId(), event.customerName());
 
+        // Fetch customer profile for contact details
         UserProfileDto profile = fetchProfile(event.customerName());
         String email = profile != null ? profile.email() : null;
         String mobile = profile != null ? profile.mobile() : null;
@@ -69,6 +75,11 @@ public class NotificationEventListener {
 
     @KafkaListener(topics = "inventory.result")
     public void onInventoryResult(@Payload InventoryResultEvent event) {
+        // Notify customer about inventory reservation result (success or rejection)
+        if (event == null) {
+            log.warn("Received null inventory result event");
+            return;
+        }
         log.info("Received inventory.result: {}", event);
         String customerName = orderToCustomer.get(event.orderId());
         UserProfileDto profile = fetchProfile(customerName);
@@ -109,6 +120,11 @@ public class NotificationEventListener {
 
     @KafkaListener(topics = "order.cancelled")
     public void onOrderCancelled(@Payload OrderCancelledEvent event) {
+        // Notify customer about order cancellation and refund
+        if (event == null) {
+            log.warn("Received null order cancelled event");
+            return;
+        }
         log.info("Received order.cancelled: {}", event);
         UserProfileDto profile = fetchProfile(event.customerName());
         String email = profile != null ? profile.email() : null;
@@ -130,14 +146,20 @@ public class NotificationEventListener {
     }
 
     private UserProfileDto fetchProfile(String customerName) {
+        // Fetch customer profile from order-service using REST client
         if (customerName == null || customerName.isBlank()) {
+            log.debug("Cannot fetch profile: customer name is empty");
             return null;
         }
         try {
-            return restClient.get()
+            UserProfileDto profile = restClient.get()
                     .uri("/api/orders/profile/{customerName}", customerName)
                     .retrieve()
                     .body(UserProfileDto.class);
+            if (profile == null) {
+                log.warn("Received null profile from order-service for customer {}", customerName);
+            }
+            return profile;
         } catch (Exception e) {
             log.warn("Could not fetch user profile for {}: {}", customerName, e.getMessage());
             return null;

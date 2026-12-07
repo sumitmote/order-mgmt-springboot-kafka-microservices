@@ -41,6 +41,10 @@ public class TokenService {
 
     @Transactional
     public TokenResponse issue(AppUser user) {
+        // Generate RS256 access token and rotating refresh token for authenticated user
+        if (user == null) {
+            throw new IllegalArgumentException("User is required");
+        }
         Instant now = Instant.now();
         JwtClaimsSet claims = JwtClaimsSet.builder()
                 .issuer(ISSUER)
@@ -48,10 +52,11 @@ public class TokenService {
                 .issuedAt(now)
                 .expiresAt(now.plus(accessTtl))
                 .claim("email", user.getEmail())
-                .claim("roles", user.getRoles().stream().sorted().toList())
+                .claim("roles", user.getRoles() != null ? user.getRoles().stream().sorted().toList() : List.of())
                 .build();
         String accessToken = jwtEncoder.encode(JwtEncoderParameters.from(claims)).getTokenValue();
 
+        // Generate unique refresh token and store hashed version server-side
         String refreshToken = UUID.randomUUID() + "." + UUID.randomUUID();
         refreshTokens.save(new RefreshToken(sha256(refreshToken), user, now.plus(refreshTtl)));
 
@@ -59,6 +64,10 @@ public class TokenService {
     }
 
     static String sha256(String value) {
+        // Hash token using SHA-256 for secure storage
+        if (value == null) {
+            throw new IllegalArgumentException("Value cannot be null");
+        }
         try {
             byte[] digest = MessageDigest.getInstance("SHA-256").digest(value.getBytes(StandardCharsets.UTF_8));
             return HexFormat.of().formatHex(digest);

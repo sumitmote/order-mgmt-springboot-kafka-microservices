@@ -36,6 +36,10 @@ public class OrderController {
 
     @GetMapping
     public List<CustomerOrder> list(Authentication auth) {
+        // List all orders for admin or current customer's orders only
+        if (auth == null) {
+            throw new AccessDeniedException("Authentication is required");
+        }
         List<CustomerOrder> all = service.findAll();
         if (isAdmin(auth)) {
             return all;
@@ -45,7 +49,14 @@ public class OrderController {
 
     @GetMapping("/{id}")
     public CustomerOrder get(@PathVariable String id, Authentication auth) {
+        // Retrieve order with owner or admin access check
+        if (id == null || id.isBlank() || auth == null) {
+            throw new AccessDeniedException("Order ID and authentication are required");
+        }
         CustomerOrder order = service.findById(id);
+        if (order == null) {
+            throw new IllegalArgumentException("Order not found");
+        }
         requireOwnerOrAdmin(auth, order.getCustomerName());
         return order;
     }
@@ -53,25 +64,44 @@ public class OrderController {
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     public CustomerOrder place(@Valid @RequestBody OrderRequest request, Authentication auth) {
+        // Place new order after verifying customer authorization
+        if (request == null || auth == null) {
+            throw new AccessDeniedException("Order request and authentication are required");
+        }
         requireOwnerOrAdmin(auth, request.customerName());
         return service.place(request);
     }
 
     @PostMapping("/{id}/cancel")
     public CustomerOrder cancel(@PathVariable String id, Authentication auth) {
+        // Cancel existing order with owner or admin authorization
+        if (id == null || id.isBlank() || auth == null) {
+            throw new AccessDeniedException("Order ID and authentication are required");
+        }
         CustomerOrder order = service.findById(id);
+        if (order == null) {
+            throw new IllegalArgumentException("Order not found");
+        }
         requireOwnerOrAdmin(auth, order.getCustomerName());
         return service.cancel(id);
     }
 
     @GetMapping("/wallet/{customerName}")
     public CustomerWallet getWallet(@PathVariable String customerName, Authentication auth) {
+        // Get customer wallet balance with access control
+        if (customerName == null || customerName.isBlank() || auth == null) {
+            throw new AccessDeniedException("Customer name and authentication are required");
+        }
         requireOwnerOrAdmin(auth, customerName);
         return service.getWallet(customerName);
     }
 
     @GetMapping("/profile/{customerName}")
     public UserProfile getProfile(@PathVariable String customerName, Authentication auth) {
+        // Retrieve customer profile with access control
+        if (customerName == null || customerName.isBlank() || auth == null) {
+            throw new AccessDeniedException("Customer name and authentication are required");
+        }
         requireOwnerOrAdmin(auth, customerName);
         return service.getProfile(customerName);
     }
@@ -80,16 +110,22 @@ public class OrderController {
     public UserProfile updateProfile(@PathVariable String customerName,
                                      @Valid @RequestBody UserProfileRequest request,
                                      Authentication auth) {
+        // Update customer profile with access and null checks
+        if (customerName == null || customerName.isBlank() || auth == null) {
+            throw new AccessDeniedException("Customer name and authentication are required");
+        }
         requireOwnerOrAdmin(auth, customerName);
         return service.updateProfile(customerName, request);
     }
 
     private static boolean isAdmin(Authentication auth) {
-        return auth.getAuthorities().stream().anyMatch(a -> "ROLE_ADMIN".equals(a.getAuthority()));
+        // Check if user has admin role
+        return auth != null && auth.getAuthorities().stream().anyMatch(a -> "ROLE_ADMIN".equals(a.getAuthority()));
     }
 
     private static void requireOwnerOrAdmin(Authentication auth, String customerName) {
-        if (!isAdmin(auth) && !auth.getName().equals(customerName)) {
+        // Enforce access control: only owner or admin can access
+        if (auth == null || (!isAdmin(auth) && !auth.getName().equals(customerName))) {
             throw new AccessDeniedException("You can only access your own orders and profile");
         }
     }

@@ -40,7 +40,12 @@ public class ProductService {
     }
 
     public Product create(ProductRequest request) {
+        // Validate request and create product with default stock if not specified
+        if (request == null || request.name() == null || request.price() == null) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Product name and price are required");
+        }
         Product saved = repository.save(new Product(request.name(), request.description(), request.price(), request.icon()));
+        // Use provided stock or default to 10 units
         int stock = request.initialStock() == null ? DEFAULT_INITIAL_STOCK : request.initialStock();
         publishCreated(new ProductCreatedEvent(saved.getId(), saved.getName(), stock));
         return saved;
@@ -48,21 +53,42 @@ public class ProductService {
 
     @Transactional
     public Product update(Long id, ProductRequest request) {
+        // Update product details with validation
+        if (id == null || request == null) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Product ID and request are required");
+        }
         Product product = findById(id);
-        product.setName(request.name());
-        product.setDescription(request.description());
-        product.setPrice(request.price());
-        product.setIcon(request.icon());
+        if (request.name() != null) {
+            product.setName(request.name());
+        }
+        if (request.description() != null) {
+            product.setDescription(request.description());
+        }
+        if (request.price() != null) {
+            product.setPrice(request.price());
+        }
+        if (request.icon() != null) {
+            product.setIcon(request.icon());
+        }
         return repository.save(product);
     }
 
     @Transactional
     public void delete(Long id) {
+        // Delete product from repository
+        if (id == null) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Product ID is required");
+        }
         Product product = findById(id);
         repository.delete(product);
     }
 
     private void publishCreated(ProductCreatedEvent event) {
+        // Publish product creation event to Kafka topic
+        if (event == null) {
+            log.warn("Attempting to publish null product event");
+            return;
+        }
         try {
             kafkaTemplate.send(KafkaTopicConfig.PRODUCT_CREATED_TOPIC, String.valueOf(event.productId()), event)
                     .get(10, TimeUnit.SECONDS);
